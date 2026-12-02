@@ -22,7 +22,7 @@ jobs:
           $ico = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
           $fs = [System.IO.File]::OpenWrite("app.ico")
           $ico.Save($fs); $fs.Close()
-          (Get-Content SchoolServer.csproj).Replace('</PropertyGroup>', '<ApplicationIcon>app.ico</ApplicationIcon></PropertyGroup>') | Set-Content SchoolServer.csproj
+          (Get-Content SchoolServer.csproj).Replace('</PropertyGroup>', '<ApplicationIcon>app.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>') | Set-Content SchoolServer.csproj
           dotnet publish SchoolServer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
           Copy-Item app.ico publish\app.ico
       - name: Create Setup Installer
@@ -31,11 +31,12 @@ jobs:
           @"
           [Setup]
           AppName=SchoolServer
-          AppVersion=3.0
+          AppVersion=3.1
           DefaultDirName=C:\SchoolServer
           OutputDir=.
           OutputBaseFilename=SchoolServer_Setup
           SetupIconFile=app.ico
+          PrivilegesRequired=admin
           [Files]
           Source: "publish\SchoolServer.exe"; DestDir: "{app}"
           Source: "publish\app.ico"; DestDir: "{app}"
@@ -43,6 +44,8 @@ jobs:
           Name: "{commondesktop}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
           Name: "{userstartup}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
           [Run]
+          Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""SchoolServer Port 80"""; Flags: runhidden
+          Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""SchoolServer Port 80"" dir=in action=allow protocol=TCP localport=80"; Flags: runhidden
           Filename: "{app}\SchoolServer.exe"; Flags: nowait postinstall skipifsilent
           "@ | Out-File -Encoding UTF8 setup.iss
           iscc setup.iss
