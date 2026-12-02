@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -39,20 +40,20 @@ namespace SchoolServerApp
 
             var cardSend = new ModernCard { Location = new Point(20, 80), Size = new Size(925, 185) };
             cardSend.Controls.Add(new Label { Text = "مركز البث المباشر وإرسال المحتوى", Location = new Point(15, 10), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold) });
-            cardSend.Controls.Add(new Label { Text = "الشاشة المستهدفة:", Location = new Point(15, 48), AutoSize = true });
+            cardSend.Controls.Add(new Label { Text = "الشاشة المستهدفة:", Location = new Point(15, 48), Width = 125 });
             cmbTarget = new ComboBox { Location = new Point(145, 45), Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };
-            cardSend.Controls.Add(new Label { Text = "نوع العرض:", Location = new Point(450, 48), AutoSize = true });
+            cardSend.Controls.Add(new Label { Text = "نوع العرض:", Location = new Point(450, 48), Width = 85 });
             cmbMode = new ComboBox { Location = new Point(540, 45), Width = 365, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbMode.Items.AddRange(new object[] { "بث مباشر (صوت وصورة)", "ملف صورة أو فيديو MP4", "إعلان نصي عاجل", "إنهاء العرض (شاشة الساعة الهادئة)" });
             cmbMode.SelectedIndex = 0;
 
-            cardSend.Controls.Add(new Label { Text = "رابط البث المباشر:", Location = new Point(15, 92), AutoSize = true });
+            cardSend.Controls.Add(new Label { Text = "رابط البث المباشر:", Location = new Point(15, 92), Width = 125 });
             txtLiveUrl = new TextBox { Location = new Point(145, 89), Width = 360, Text = "http://" + Store.LocalIP + "/live_stream" };
             var btnPick = UIHelper.MakeBtn("اختيار صورة / فيديو...", Color.FromArgb(71, 85, 105), new Point(540, 87), new Size(165, 32));
             lblFile = new Label { Text = "لم يتم اختيار ملف", Location = new Point(715, 93), Width = 190, ForeColor = Color.Gray };
             btnPick.Click += (s, e) => { using var ofd = new OpenFileDialog { Filter = "Media|*.jpg;*.jpeg;*.png;*.mp4" }; if (ofd.ShowDialog() == DialogResult.OK) { selectedFile = ofd.FileName; lblFile.Text = Path.GetFileName(selectedFile); } };
 
-            cardSend.Controls.Add(new Label { Text = "نص الإعلان العاجل:", Location = new Point(15, 136), AutoSize = true });
+            cardSend.Controls.Add(new Label { Text = "نص الإعلان العاجل:", Location = new Point(15, 136), Width = 125 });
             txtMsg = new TextBox { Location = new Point(145, 133), Width = 560, PlaceholderText = "اكتب نص التنبيه الذي سيظهر بملء الشاشة..." };
             var btnSend = UIHelper.MakeBtn("تنفيذ الإرسال الآن", Color.FromArgb(37, 99, 235), new Point(720, 130), new Size(185, 36));
             btnSend.Click += (s, e) => SendCommand();
@@ -60,14 +61,22 @@ namespace SchoolServerApp
             Controls.Add(cardSend);
 
             var cardList = new ModernCard { Location = new Point(20, 280), Size = new Size(925, 305) };
-            lvRooms = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 10f) };
-            lvRooms.Columns.Add("الرقم", 80); lvRooms.Columns.Add("اسم الفصل / الشاشة", 270); lvRooms.Columns.Add("عنوان IP", 170); lvRooms.Columns.Add("حالة الاتصال", 150); lvRooms.Columns.Add("الوضع الحالي", 215);
+            lvRooms = new ListView
+            {
+                Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
+                CheckBoxes = true, GridLines = true, BorderStyle = BorderStyle.None,
+                BackColor = Color.White, Font = new Font("Segoe UI", 10f)
+            };
+            lvRooms.Columns.Add("تحديد / رقم", 105);
+            lvRooms.Columns.Add("اسم الفصل / الشاشة", 265);
+            lvRooms.Columns.Add("عنوان IP", 165);
+            lvRooms.Columns.Add("حالة الاتصال", 150);
+            lvRooms.Columns.Add("الوضع الحالي", 200);
             cardList.Controls.Add(lvRooms);
             Controls.Add(cardList);
 
-            // زر الحذف أسفل القائمة كما طلبت
-            var btnDel = UIHelper.MakeBtn("🗑 حذف الشاشة المحددة من القائمة", Color.FromArgb(239, 68, 68), new Point(20, 598), new Size(230, 35));
-            btnDel.Click += (s, e) => DeleteSelected();
+            var btnDel = UIHelper.MakeBtn("🗑 حذف الشاشات المحددة", Color.FromArgb(239, 68, 68), new Point(20, 598), new Size(230, 35));
+            btnDel.Click += (s, e) => DeleteChecked();
             Controls.Add(btnDel);
 
             RefreshList();
@@ -76,11 +85,28 @@ namespace SchoolServerApp
             timer.Start();
         }
 
-        private void DeleteSelected()
+        private void DeleteChecked()
         {
-            if (lvRooms.SelectedItems.Count == 0) return;
-            string raw = lvRooms.SelectedItems[0].Text.Replace("#", "").Trim();
-            if (int.TryParse(raw, out int id)) { Store.Rooms.TryRemove(id, out _); Store.Save(); RefreshList(); }
+            var idsToRemove = new List<int>();
+            foreach (ListViewItem item in lvRooms.CheckedItems)
+            {
+                if (item.Tag is int id) idsToRemove.Add(id);
+            }
+            if (idsToRemove.Count == 0 && lvRooms.SelectedItems.Count > 0 && lvRooms.SelectedItems[0].Tag is int selId)
+            {
+                idsToRemove.Add(selId);
+            }
+            if (idsToRemove.Count == 0)
+            {
+                MessageBox.Show("يرجى وضع علامة صح في المربع أمام الشاشة المراد حذفها.", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show($"هل تريد حذف ({idsToRemove.Count}) شاشة محددة؟", "تأكيد الحذف", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            {
+                foreach (int id in idsToRemove) Store.Rooms.TryRemove(id, out _);
+                Store.Save();
+                RefreshList();
+            }
         }
 
         private void SendCommand()
@@ -111,21 +137,32 @@ namespace SchoolServerApp
             lblStats.Text = "  السيرفر: http://" + Store.LocalIP + "  |  الشاشات المضافة: " + sorted.Count + "  |  المتصلة: " + onlineCount;
 
             int sel = cmbTarget.SelectedIndex;
-            cmbTarget.Items.Clear();
-            cmbTarget.Items.Add("جميع الشاشات (" + sorted.Count + ")");
-            foreach (var r in sorted) cmbTarget.Items.Add(r.id + " - " + r.name);
-            cmbTarget.SelectedIndex = (sel >= 0 && sel < cmbTarget.Items.Count) ? sel : 0;
+            if (cmbTarget.Items.Count != sorted.Count + 1)
+            {
+                cmbTarget.Items.Clear();
+                cmbTarget.Items.Add("جميع الشاشات (" + sorted.Count + ")");
+                foreach (var r in sorted) cmbTarget.Items.Add(r.id + " - " + r.name);
+                cmbTarget.SelectedIndex = (sel >= 0 && sel < cmbTarget.Items.Count) ? sel : 0;
+            }
 
+            // حفظ مربعات التحديد قبل التحديث حتى لا تُلغى
+            var checkedIds = new HashSet<int>();
+            foreach (ListViewItem it in lvRooms.CheckedItems) if (it.Tag is int id) checkedIds.Add(id);
+
+            lvRooms.BeginUpdate();
             lvRooms.Items.Clear();
             foreach (var r in sorted)
             {
                 bool on = (now - r.last_seen) < 15;
-                var lvi = new ListViewItem("  #" + r.id);
-                lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
-                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(r.mode);
+                var lvi = new ListViewItem("#" + r.id) { Tag = r.id, Checked = checkedIds.Contains(r.id) };
+                lvi.SubItems.Add(r.name);
+                lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
+                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل");
+                lvi.SubItems.Add(r.mode);
                 lvi.ForeColor = on ? Color.FromArgb(22, 163, 74) : Color.FromArgb(100, 116, 139);
                 lvRooms.Items.Add(lvi);
             }
+            lvRooms.EndUpdate();
         }
 
         [STAThread]
