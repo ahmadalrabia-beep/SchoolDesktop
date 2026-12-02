@@ -12,57 +12,65 @@ namespace SchoolServerApp
         private NumericUpDown numId;
         private TextBox txtName, txtIp, txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode;
-        private Label lblFile;
+        private Label lblFile, lblStats;
         private string selectedFile = "";
 
         public MainForm()
         {
-            Text = $"نظام البث والعرض المدرسي - السيرفر: {Store.LocalIP}";
-            Size = new Size(920, 620);
+            Text = "نظام البث والعرض المدرسي الذكي";
+            Size = new Size(980, 680);
             StartPosition = FormStartPosition.CenterScreen;
             RightToLeft = RightToLeft.Yes;
             RightToLeftLayout = true;
-            Font = new Font("Tahoma", 9.5f);
-            BackColor = Color.FromArgb(241, 245, 249);
+            Font = new Font("Segoe UI", 10f);
+            BackColor = Color.FromArgb(243, 246, 250);
+            if (File.Exists("app.ico")) Icon = new Icon("app.ico");
 
-            var lblHeader = new Label { Text = $"  لوحة التحكم المركزية المستقلة  |  عنوان السيرفر للتطبيقات: http://{Store.LocalIP}", Dock = DockStyle.Top, Height = 45, BackColor = Color.FromArgb(15, 23, 42), ForeColor = Color.White, TextAlign = ContentAlignment.MiddleRight, Font = new Font("Tahoma", 11f, FontStyle.Bold) };
-            Controls.Add(lblHeader);
+            var topBar = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.FromArgb(15, 23, 42) };
+            var lblTitle = new Label { Text = "  نظام البث والعرض المدرسي الذكي", Location = new Point(20, 10), AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold) };
+            lblStats = new Label { Text = "  عنوان السيرفر: http://" + Store.LocalIP, Location = new Point(20, 38), AutoSize = true, ForeColor = Color.FromArgb(56, 189, 248), Font = new Font("Segoe UI", 9.5f) };
+            topBar.Controls.AddRange(new Control[] { lblTitle, lblStats });
+            Controls.Add(topBar);
 
-            var grpAdd = new GroupBox { Text = "إضافة شاشة أو فصل جديد", Location = new Point(15, 55), Size = new Size(870, 75), BackColor = Color.White };
-            numId = new NumericUpDown { Location = new Point(20, 30), Width = 70, Minimum = 1, Maximum = 100, Value = 1 };
-            txtName = new TextBox { Location = new Point(105, 30), Width = 240, PlaceholderText = "اسم الفصل (مثال: فصل 1-أ)" };
-            txtIp = new TextBox { Location = new Point(360, 30), Width = 180, PlaceholderText = "IP الجهاز (اختياري)" };
-            var btnAdd = new Button { Text = "+ إضافة للقائمة", Location = new Point(560, 28), Size = new Size(140, 30), BackColor = Color.FromArgb(22, 163, 74), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+            var cardAdd = new ModernCard { Location = new Point(20, 80), Size = new Size(920, 85) };
+            cardAdd.Controls.Add(new Label { Text = "إضافة شاشة أو فصل جديد", Location = new Point(15, 10), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold) });
+            numId = new NumericUpDown { Location = new Point(15, 42), Width = 75, Minimum = 1, Maximum = 200, Value = 1 };
+            txtName = new TextBox { Location = new Point(105, 42), Width = 260, PlaceholderText = "اسم الفصل (مثال: فصل 1-أ)" };
+            txtIp = new TextBox { Location = new Point(380, 42), Width = 190, PlaceholderText = "IP الجهاز (اختياري)" };
+            var btnAdd = UIHelper.MakeBtn("+ إضافة شاشة", Color.FromArgb(16, 185, 129), new Point(590, 40), new Size(150, 32));
             btnAdd.Click += (s, e) => AddRoom();
-            var btnDel = new Button { Text = "حذف المحدد", Location = new Point(715, 28), Size = new Size(130, 30), BackColor = Color.FromArgb(220, 38, 38), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+            var btnDel = UIHelper.MakeBtn("حذف المحدد", Color.FromArgb(239, 68, 68), new Point(750, 40), new Size(150, 32));
             btnDel.Click += (s, e) => DeleteSelected();
-            grpAdd.Controls.AddRange(new Control[] { numId, txtName, txtIp, btnAdd, btnDel });
-            Controls.Add(grpAdd);
+            cardAdd.Controls.AddRange(new Control[] { numId, txtName, txtIp, btnAdd, btnDel });
+            Controls.Add(cardAdd);
 
-            var grpSend = new GroupBox { Text = "إرسال بث مباشر أو محتوى للشاشات", Location = new Point(15, 140), Size = new Size(870, 175), BackColor = Color.White };
-            grpSend.Controls.Add(new Label { Text = "الشاشة المستهدفة:", Location = new Point(20, 30), AutoSize = true });
-            cmbTarget = new ComboBox { Location = new Point(140, 27), Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
-            grpSend.Controls.Add(new Label { Text = "نوع العرض:", Location = new Point(420, 30), AutoSize = true });
-            cmbMode = new ComboBox { Location = new Point(510, 27), Width = 330, DropDownStyle = ComboBoxStyle.DropDownList };
-            cmbMode.Items.AddRange(new object[] { "بث مباشر (صوت وصورة)", "ملف صورة أو فيديو MP4", "إعلان نصي عاجل", "إنهاء العرض (شاشة الساعة)" });
+            var cardSend = new ModernCard { Location = new Point(20, 180), Size = new Size(920, 185) };
+            cardSend.Controls.Add(new Label { Text = "مركز البث المباشر وإرسال المحتوى", Location = new Point(15, 10), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold) });
+            cardSend.Controls.Add(new Label { Text = "الشاشة المستهدفة:", Location = new Point(15, 48), AutoSize = true });
+            cmbTarget = new ComboBox { Location = new Point(145, 45), Width = 280, DropDownStyle = ComboBoxStyle.DropDownList };
+            cardSend.Controls.Add(new Label { Text = "نوع العرض:", Location = new Point(450, 48), AutoSize = true });
+            cmbMode = new ComboBox { Location = new Point(540, 45), Width = 360, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbMode.Items.AddRange(new object[] { "بث مباشر (صوت وصورة)", "ملف صورة أو فيديو MP4", "إعلان نصي عاجل", "إنهاء العرض (شاشة الساعة الهادئة)" });
             cmbMode.SelectedIndex = 0;
 
-            grpSend.Controls.Add(new Label { Text = "رابط البث:", Location = new Point(20, 70), AutoSize = true });
-            txtLiveUrl = new TextBox { Location = new Point(140, 67), Width = 340, Text = $"http://{Store.LocalIP}/live_stream" };
-            var btnPick = new Button { Text = "اختيار صورة/فيديو...", Location = new Point(510, 65), Size = new Size(150, 28) };
-            lblFile = new Label { Text = "لم يتم اختيار ملف", Location = new Point(670, 70), Width = 180 };
+            cardSend.Controls.Add(new Label { Text = "رابط البث المباشر:", Location = new Point(15, 92), AutoSize = true });
+            txtLiveUrl = new TextBox { Location = new Point(145, 89), Width = 360, Text = "http://" + Store.LocalIP + "/live_stream" };
+            var btnPick = UIHelper.MakeBtn("اختيار صورة / فيديو...", Color.FromArgb(71, 85, 105), new Point(540, 87), new Size(165, 32));
+            lblFile = new Label { Text = "لم يتم اختيار ملف", Location = new Point(715, 93), Width = 190, ForeColor = Color.Gray };
             btnPick.Click += (s, e) => { using var ofd = new OpenFileDialog { Filter = "Media|*.jpg;*.jpeg;*.png;*.mp4" }; if (ofd.ShowDialog() == DialogResult.OK) { selectedFile = ofd.FileName; lblFile.Text = Path.GetFileName(selectedFile); } };
 
-            grpSend.Controls.Add(new Label { Text = "نص الإعلان:", Location = new Point(20, 110), AutoSize = true });
-            txtMsg = new TextBox { Location = new Point(140, 107), Width = 520, PlaceholderText = "اكتب نص التنبيه هنا..." };
-            var btnSend = new Button { Text = "تنفيذ الإرسال الآن", Location = new Point(680, 103), Size = new Size(165, 36), BackColor = Color.FromArgb(37, 99, 235), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font("Tahoma", 9.5f, FontStyle.Bold) };
+            cardSend.Controls.Add(new Label { Text = "نص الإعلان العاجل:", Location = new Point(15, 136), AutoSize = true });
+            txtMsg = new TextBox { Location = new Point(145, 133), Width = 560, PlaceholderText = "اكتب نص التنبيه الذي سيظهر بملء الشاشة..." };
+            var btnSend = UIHelper.MakeBtn("تنفيذ الإرسال الآن", Color.FromArgb(37, 99, 235), new Point(720, 130), new Size(180, 36));
             btnSend.Click += (s, e) => SendCommand();
-            grpSend.Controls.AddRange(new Control[] { cmbTarget, cmbMode, txtLiveUrl, btnPick, lblFile, txtMsg, btnSend });
-            Controls.Add(grpSend);
+            cardSend.Controls.AddRange(new Control[] { cmbTarget, cmbMode, txtLiveUrl, btnPick, lblFile, txtMsg, btnSend });
+            Controls.Add(cardSend);
 
-            lvRooms = new ListView { Location = new Point(15, 325), Size = new Size(870, 240), View = View.Details, FullRowSelect = true, GridLines = true, BackColor = Color.White };
-            lvRooms.Columns.Add("الرقم", 70); lvRooms.Columns.Add("اسم الفصل / الشاشة", 250); lvRooms.Columns.Add("عنوان IP", 160); lvRooms.Columns.Add("الحالة", 130); lvRooms.Columns.Add("الوضع الحالي", 240);
-            Controls.Add(lvRooms);
+            var cardList = new ModernCard { Location = new Point(20, 380), Size = new Size(920, 245) };
+            lvRooms = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 10f) };
+            lvRooms.Columns.Add("الرقم", 80); lvRooms.Columns.Add("اسم الفصل / الشاشة", 270); lvRooms.Columns.Add("عنوان IP", 170); lvRooms.Columns.Add("حالة الاتصال", 150); lvRooms.Columns.Add("الوضع الحالي", 210);
+            cardList.Controls.Add(lvRooms);
+            Controls.Add(cardList);
 
             RefreshList();
             var timer = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -83,8 +91,8 @@ namespace SchoolServerApp
         private void DeleteSelected()
         {
             if (lvRooms.SelectedItems.Count == 0) return;
-            Store.Rooms.TryRemove(int.Parse(lvRooms.SelectedItems[0].Text), out _);
-            Store.Save(); RefreshList();
+            string raw = lvRooms.SelectedItems[0].Text.Replace("#", "").Trim();
+            if (int.TryParse(raw, out int id)) { Store.Rooms.TryRemove(id, out _); Store.Save(); RefreshList(); }
         }
 
         private void SendCommand()
@@ -104,13 +112,16 @@ namespace SchoolServerApp
             if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.updated_at = now; }
             else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-')[0].Trim()), out var r)) { r.mode = mode; r.content = content; r.updated_at = now; }
             Store.Save(); RefreshList();
-            MessageBox.Show("تم إرسال الأمر وتحديث الشاشات بنجاح!", "تم", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("تم إرسال الأمر وتحديث الشاشات بنجاح!", "نظام البث المدرسي", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void RefreshList()
         {
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var sorted = Store.Rooms.Values.OrderBy(r => r.id).ToList();
+            int onlineCount = sorted.Count(r => (now - r.last_seen) < 15);
+            lblStats.Text = "  عنوان السيرفر: http://" + Store.LocalIP + "  |  المضافة: " + sorted.Count + "  |  المتصلة: " + onlineCount;
+
             int sel = cmbTarget.SelectedIndex;
             cmbTarget.Items.Clear();
             cmbTarget.Items.Add("جميع الشاشات (" + sorted.Count + ")");
@@ -121,10 +132,10 @@ namespace SchoolServerApp
             foreach (var r in sorted)
             {
                 bool on = (now - r.last_seen) < 15;
-                var lvi = new ListViewItem(r.id.ToString());
+                var lvi = new ListViewItem("  #" + r.id);
                 lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
-                lvi.SubItems.Add(on ? "متصل الآن" : "غير متصل"); lvi.SubItems.Add(r.mode);
-                lvi.ForeColor = on ? Color.DarkGreen : Color.DimGray;
+                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(r.mode);
+                lvi.ForeColor = on ? Color.FromArgb(22, 163, 74) : Color.FromArgb(100, 116, 139);
                 lvRooms.Items.Add(lvi);
             }
         }
