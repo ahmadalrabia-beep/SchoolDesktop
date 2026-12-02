@@ -8,17 +8,19 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
+        private const string AppVersion = "v3.2";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode;
-        private Label lblFile, lblStats;
+        private Label lblFile, lblStats, lblDynamic;
+        private FlowLayoutPanel filePanel;
         private string selectedFile = "";
 
         public MainForm()
         {
-            Text = "نظام البث والعرض المدرسي الذكي";
-            Size = new Size(1020, 720);
-            MinimumSize = new Size(880, 620);
+            Text = $"نظام البث والعرض المدرسي الذكي ({AppVersion})";
+            Size = new Size(1020, 710);
+            MinimumSize = new Size(880, 600);
             StartPosition = FormStartPosition.CenterScreen;
             RightToLeft = RightToLeft.Yes;
             RightToLeftLayout = true;
@@ -31,26 +33,25 @@ namespace SchoolServerApp
             topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
             var titleStack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
-            titleStack.Controls.Add(new Label { Text = "نظام البث والعرض المدرسي الذكي", AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold) });
+            titleStack.Controls.Add(new Label { Text = $"نظام البث والعرض المدرسي الذكي  ({AppVersion})", AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold) });
             lblStats = new Label { Text = "السيرفر: http://" + Store.LocalIP, AutoSize = true, ForeColor = Color.FromArgb(56, 189, 248), Font = new Font("Segoe UI", 9.5f) };
             titleStack.Controls.Add(lblStats);
 
             var btnOpenAdd = UIHelper.MakeBtn("+ إضافة شاشة جديدة", Color.FromArgb(16, 185, 129), Point.Empty, new Size(185, 38));
             btnOpenAdd.Margin = new Padding(0, 6, 0, 0);
             btnOpenAdd.Click += (s, e) => { using var dlg = new AddScreenDialog(Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1); if (dlg.ShowDialog() == DialogResult.OK) RefreshList(); };
-            topBar.Controls.Add(titleStack, 0, 0);
-            topBar.Controls.Add(btnOpenAdd, 1, 0);
+            topBar.Controls.Add(titleStack, 0, 0); topBar.Controls.Add(btnOpenAdd, 1, 0);
 
             var mainBox = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new Padding(18, 14, 18, 14) };
-            mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 185f));
+            mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 165f));
             mainBox.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
 
             var cardSend = new ModernCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 4, ColumnCount = 4 };
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 4 };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130f)); grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110f)); grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            for (int i = 0; i < 4; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 25f));
+            for (int i = 0; i < 3; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.3f));
 
             var lblSec = new Label { Text = "مركز البث المباشر وإرسال المحتوى", AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) };
             grid.Controls.Add(lblSec, 0, 0); grid.SetColumnSpan(lblSec, 4);
@@ -62,27 +63,29 @@ namespace SchoolServerApp
             grid.Controls.Add(MakeLbl("نوع العرض:"), 2, 1);
             cmbMode = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbMode.Items.AddRange(new object[] { "بث مباشر (صوت وصورة)", "ملف صورة أو فيديو MP4", "إعلان نصي عاجل", "إنهاء العرض (شاشة الساعة الهادئة)" });
-            cmbMode.SelectedIndex = 0;
+            cmbMode.SelectedIndexChanged += (s, e) => UpdateModeUI();
             grid.Controls.Add(cmbMode, 3, 1);
 
-            grid.Controls.Add(MakeLbl("رابط البث المباشر:"), 0, 2);
-            txtLiveUrl = new TextBox { Dock = DockStyle.Fill, Text = "http://" + Store.LocalIP + "/live_stream", RightToLeft = RightToLeft.No };
-            grid.Controls.Add(txtLiveUrl, 1, 2);
+            lblDynamic = MakeLbl("رابط البث المباشر:");
+            grid.Controls.Add(lblDynamic, 0, 2);
 
-            var filePanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-            var btnPick = UIHelper.MakeBtn("اختيار صورة / فيديو...", Color.FromArgb(71, 85, 105), Point.Empty, new Size(165, 30));
-            lblFile = new Label { Text = "لم يتم اختيار ملف", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(8, 6, 8, 0) };
+            var inputHolder = new Panel { Dock = DockStyle.Fill };
+            txtLiveUrl = new TextBox { Dock = DockStyle.Fill, Text = "http://" + Store.LocalIP + "/live_stream", RightToLeft = RightToLeft.No };
+            txtMsg = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "اكتب نص التنبيه الذي سيظهر بملء الشاشة...", Visible = false };
+            filePanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Visible = false };
+            var btnPick = UIHelper.MakeBtn("اختيار صورة / فيديو...", Color.FromArgb(71, 85, 105), Point.Empty, new Size(175, 30));
+            lblFile = new Label { Text = "لم يتم اختيار ملف", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(10, 6, 10, 0) };
             btnPick.Click += (s, e) => { using var ofd = new OpenFileDialog { Filter = "Media|*.jpg;*.jpeg;*.png;*.mp4" }; if (ofd.ShowDialog() == DialogResult.OK) { selectedFile = ofd.FileName; lblFile.Text = Path.GetFileName(selectedFile); } };
             filePanel.Controls.AddRange(new Control[] { btnPick, lblFile });
-            grid.Controls.Add(filePanel, 2, 2); grid.SetColumnSpan(filePanel, 2);
 
-            grid.Controls.Add(MakeLbl("نص الإعلان العاجل:"), 0, 3);
-            txtMsg = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "اكتب نص التنبيه الذي سيظهر بملء الشاشة..." };
-            grid.Controls.Add(txtMsg, 1, 3); grid.SetColumnSpan(txtMsg, 2);
+            inputHolder.Controls.AddRange(new Control[] { txtLiveUrl, txtMsg, filePanel });
+            grid.Controls.Add(inputHolder, 1, 2); grid.SetColumnSpan(inputHolder, 2);
 
             var btnSend = UIHelper.MakeBtn("تنفيذ الإرسال الآن", Color.FromArgb(37, 99, 235), Point.Empty, new Size(190, 34));
             btnSend.Dock = DockStyle.Fill; btnSend.Click += (s, e) => SendCommand();
-            grid.Controls.Add(btnSend, 3, 3);
+            grid.Controls.Add(btnSend, 3, 2);
+
+            cmbMode.SelectedIndex = 0;
             cardSend.Controls.Add(grid); mainBox.Controls.Add(cardSend, 0, 0);
 
             var cardList = new ModernCard { Dock = DockStyle.Fill };
@@ -103,6 +106,15 @@ namespace SchoolServerApp
             RefreshList();
             var timer = new System.Windows.Forms.Timer { Interval = 2000 };
             timer.Tick += (s, e) => RefreshList(); timer.Start();
+        }
+
+        private void UpdateModeUI()
+        {
+            int idx = cmbMode.SelectedIndex;
+            txtLiveUrl.Visible = (idx == 0);
+            filePanel.Visible = (idx == 1);
+            txtMsg.Visible = (idx == 2);
+            lblDynamic.Text = idx switch { 0 => "رابط البث المباشر:", 1 => "ملف العرض:", 2 => "نص الإعلان:", _ => "" };
         }
 
         private Label MakeLbl(string txt) => new Label { Text = txt, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
