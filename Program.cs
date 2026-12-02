@@ -91,8 +91,12 @@ namespace SchoolServerApp
             cardList.Controls.Add(lvRooms); mainBox.Controls.Add(cardList, 0, 1);
 
             var bottomBar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 6, 0, 0) };
-            var btnDel = UIHelper.MakeBtn("🗑 حذف الشاشات المحددة من القائمة", Color.FromArgb(239, 68, 68), Point.Empty, new Size(245, 36));
-            btnDel.Click += (s, e) => DeleteChecked(); bottomBar.Controls.Add(btnDel);
+            var btnEdit = UIHelper.MakeBtn("✏ تعديل اسم الشاشة", Color.FromArgb(71, 85, 105), Point.Empty, new Size(190, 36));
+            btnEdit.Click += (s, e) => RenameSelected();
+            var btnDel = UIHelper.MakeBtn("🗑 حذف وفك ارتباط المحدد", Color.FromArgb(239, 68, 68), Point.Empty, new Size(235, 36));
+            btnDel.Margin = new Padding(10, 0, 0, 0);
+            btnDel.Click += (s, e) => DeleteChecked();
+            bottomBar.Controls.AddRange(new Control[] { btnEdit, btnDel });
             mainBox.Controls.Add(bottomBar, 0, 2);
 
             Controls.Add(mainBox); Controls.Add(topBar);
