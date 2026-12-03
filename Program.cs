@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v3.2";
+        private const string AppVersion = "v3.3";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode;
@@ -62,7 +62,7 @@ namespace SchoolServerApp
 
             grid.Controls.Add(MakeLbl("نوع العرض:"), 2, 1);
             cmbMode = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-            cmbMode.Items.AddRange(new object[] { "بث مباشر (صوت وصورة)", "ملف صورة أو فيديو MP4", "إعلان نصي عاجل", "إنهاء العرض (شاشة الساعة الهادئة)" });
+            cmbMode.Items.AddRange(new object[] { "بث مباشر (يوتيوب أو محلي)", "ملف صورة أو فيديو أو صوت (MP4/MP3)", "إعلان نصي + نطق صوتي عاجل", "إنهاء العرض (شاشة الساعة الهادئة)" });
             cmbMode.SelectedIndexChanged += (s, e) => UpdateModeUI();
             grid.Controls.Add(cmbMode, 3, 1);
 
@@ -71,11 +71,11 @@ namespace SchoolServerApp
 
             var inputHolder = new Panel { Dock = DockStyle.Fill };
             txtLiveUrl = new TextBox { Dock = DockStyle.Fill, Text = "http://" + Store.LocalIP + "/live_stream", RightToLeft = RightToLeft.No };
-            txtMsg = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "اكتب نص التنبيه الذي سيظهر بملء الشاشة...", Visible = false };
+            txtMsg = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "اكتب نص التنبيه الذي سيظهر ويُقرأ صوتياً في الفصول...", Visible = false };
             filePanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Visible = false };
-            var btnPick = UIHelper.MakeBtn("اختيار صورة / فيديو...", Color.FromArgb(71, 85, 105), Point.Empty, new Size(175, 30));
+            var btnPick = UIHelper.MakeBtn("اختيار صورة / فيديو / صوت...", Color.FromArgb(71, 85, 105), Point.Empty, new Size(200, 30));
             lblFile = new Label { Text = "لم يتم اختيار ملف", AutoSize = true, ForeColor = Color.Gray, Margin = new Padding(10, 6, 10, 0) };
-            btnPick.Click += (s, e) => { using var ofd = new OpenFileDialog { Filter = "Media|*.jpg;*.jpeg;*.png;*.mp4" }; if (ofd.ShowDialog() == DialogResult.OK) { selectedFile = ofd.FileName; lblFile.Text = Path.GetFileName(selectedFile); } };
+            btnPick.Click += (s, e) => { using var ofd = new OpenFileDialog { Filter = "Media|*.jpg;*.jpeg;*.png;*.mp4;*.mp3;*.wav" }; if (ofd.ShowDialog() == DialogResult.OK) { selectedFile = ofd.FileName; lblFile.Text = Path.GetFileName(selectedFile); } };
             filePanel.Controls.AddRange(new Control[] { btnPick, lblFile });
 
             inputHolder.Controls.AddRange(new Control[] { txtLiveUrl, txtMsg, filePanel });
