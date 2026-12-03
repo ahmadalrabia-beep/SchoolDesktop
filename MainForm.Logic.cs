@@ -83,7 +83,7 @@ namespace SchoolServerApp
         {
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var sorted = Store.Rooms.Values.OrderBy(r => r.id).ToList();
-            int onlineCount = sorted.Count(r => (now - r.last_seen) < 15);
+            int onlineCount = sorted.Count(r => (now - r.last_seen) < 35);
             lblStats.Text = "السيرفر: http://" + Store.LocalIP + "  |  الشاشات المضافة: " + sorted.Count + "  |  المتصلة: " + onlineCount;
 
             int sel = cmbTarget.SelectedIndex;
@@ -99,7 +99,7 @@ namespace SchoolServerApp
             lvRooms.Items.Clear();
             foreach (var r in sorted)
             {
-                bool on = (now - r.last_seen) < 15;
+                bool on = (now - r.last_seen) < 35;
                 var lvi = new ListViewItem(r.id.ToString()) { Tag = r.id, Checked = checkedIds.Contains(r.id) };
                 lvi.SubItems.Add(r.name);
                 lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
