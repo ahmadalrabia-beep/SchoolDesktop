@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -39,12 +40,34 @@ namespace SchoolServerApp
             try
             {
                 string path = ctx.Request.Url.AbsolutePath.ToLower();
-                if (path.EndsWith("/display.php"))
+                if (path.EndsWith("/hello"))
+                {
+                    string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
+                    long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    var room = Store.Rooms.Values.FirstOrDefault(r => r.device_ip == cip);
+                    if (room == null && !string.IsNullOrEmpty(cip) && cip != "127.0.0.1")
+                    {
+                        int nextId = Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1;
+                        room = new Room { id = nextId, name = $"شاشة جديدة ({nextId})", device_ip = cip, last_seen = now, updated_at = now };
+                        Store.Rooms[nextId] = room;
+                        Store.Save();
+                    }
+                    byte[] resp = Encoding.UTF8.GetBytes("SCHOOL_SERVER_OK|" + (room?.id ?? 1) + "|" + (room?.name ?? "فصل"));
+                    ctx.Response.ContentType = "text/plain; charset=utf-8";
+                    ctx.Response.OutputStream.Write(resp, 0, resp.Length);
+                    ctx.Response.Close();
+                }
+                else if (path.EndsWith("/display.php"))
                 {
                     int cid = int.TryParse(ctx.Request.QueryString["class"], out int c) ? c : 1;
                     string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                    var room = Store.Rooms.GetOrAdd(cid, id => new Room { id = id, name = $"شاشة ({id})", updated_at = now });
+                    if (!Store.Rooms.TryGetValue(cid, out var room))
+                    {
+                        ctx.Response.StatusCode = 404;
+                        ctx.Response.Close();
+                        return;
+                    }
                     room.last_seen = now;
                     if (!string.IsNullOrEmpty(cip) && cip != "127.0.0.1") room.device_ip = cip;
 
