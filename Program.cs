@@ -8,14 +8,14 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v5.3";
+        private const string AppVersion = "v5.4";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
         private Label lblFile, lblStats, lblDynamic, lblVoice, lblTotalCount, lblOnlineCount, lblOfflineCount;
         private FlowLayoutPanel filePanel;
         private Panel livePanel;
-        private Button btnSend;
+        private Button btnSend, btnCamLive, btnMicLive;
         private string selectedFile = "";
 
         public MainForm()
@@ -25,18 +25,24 @@ namespace SchoolServerApp
             RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; Font = new Font("Segoe UI", 10f); BackColor = UIHelper.SlateBg;
             if (File.Exists("app.ico")) Icon = new Icon("app.ico");
 
-            var sideBar = new Panel { Dock = DockStyle.Left, Width = 235, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 20, 14, 20) };
+            var sideBar = new Panel { Dock = DockStyle.Left, Width = 240, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 20, 14, 20) };
             var lblBrand = new Label { Text = "البث المدرسي الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 65, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+
+            btnCamLive = UIHelper.MakeSideBtn("🎥  بث مباشر (كاميرا ومايك)", Color.FromArgb(220, 38, 38));
+            btnCamLive.Click += async (s, e) => await ToggleLiveBroadcast(false);
+            btnMicLive = UIHelper.MakeSideBtn("🎙  إذاعة صوتية (مايك فقط)", Color.FromArgb(217, 119, 6));
+            btnMicLive.Click += async (s, e) => await ToggleLiveBroadcast(true);
+
             var btnAdd = UIHelper.MakeSideBtn("➕  إضافة شاشة جديدة", UIHelper.Emerald);
             btnAdd.Click += (s, e) => { using var dlg = new AddScreenDialog(Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1); if (dlg.ShowDialog() == DialogResult.OK) RefreshList(); };
             var btnUsers = UIHelper.MakeSideBtn("👥  إدارة المستخدمين", Color.FromArgb(20, 83, 92));
             btnUsers.Click += (s, e) => { using var dlg = new UsersDialog(); dlg.ShowDialog(); };
             var btnEdit = UIHelper.MakeSideBtn("✏  تعديل اسم الشاشة", Color.FromArgb(20, 83, 92));
             btnEdit.Click += (s, e) => RenameSelected();
-            var btnDel = UIHelper.MakeSideBtn("🗑  حذف وفك ارتباط", Color.FromArgb(185, 28, 28));
+            var btnDel = UIHelper.MakeSideBtn("🗑  حذف وفك ارتباط", Color.FromArgb(153, 27, 27));
             btnDel.Click += (s, e) => DeleteChecked();
             var lblVer = new Label { Text = $"الإصدار {AppVersion} | المنفذ 8090", Dock = DockStyle.Bottom, Height = 35, ForeColor = Color.LightGray, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleCenter };
-            sideBar.Controls.AddRange(new Control[] { lblVer, btnDel, btnEdit, btnUsers, btnAdd, lblBrand });
+            sideBar.Controls.AddRange(new Control[] { lblVer, btnDel, btnEdit, btnUsers, btnAdd, btnMicLive, btnCamLive, lblBrand });
 
             var topBar = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(20, 10, 20, 10) };
             lblStats = new Label { Text = $"السيرفر نشط: http://{Store.LocalIP}:8090", Dock = DockStyle.Fill, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
@@ -52,10 +58,9 @@ namespace SchoolServerApp
             statsRow.Controls.Add(UIHelper.MakeStatCard("الشاشات غير المتصلة", "⚠", out lblOfflineCount, Color.FromArgb(220, 38, 38)), 2, 0);
             mainBox.Controls.Add(statsRow, 0, 0);
 
-            BuildSendCard(mainBox);
-            BuildRoomsList(mainBox);
-
+            BuildSendCard(mainBox); BuildRoomsList(mainBox);
             Controls.Add(mainBox); Controls.Add(topBar); Controls.Add(sideBar); RefreshList();
+            FormClosing += (s, e) => WebcamStreamer.Stop();
             var timer = new System.Windows.Forms.Timer { Interval = 2000 }; timer.Tick += (s, e) => RefreshList(); timer.Start();
         }
 
