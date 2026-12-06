@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v5.0";
+        private const string AppVersion = "v5.1";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
@@ -18,17 +18,16 @@ namespace SchoolServerApp
 
         public MainForm()
         {
-            Text = $"الأمثل للبث المدرسي الذكي — ثانوية دار الحكمة ({AppVersion})";
+            Text = $"نظام البث المدرسي الذكي — ثانوية دار الحكمة ({AppVersion})";
             Size = new Size(1160, 760); MinimumSize = new Size(980, 640); StartPosition = FormStartPosition.CenterScreen;
-            RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; Font = new Font("Segoe UI", 10f); BackColor = Color.FromArgb(241, 245, 249);
+            RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; Font = new Font("Segoe UI", 10f); BackColor = UIHelper.SlateBg;
             if (File.Exists("app.ico")) Icon = new Icon("app.ico");
 
-            Color darkTeal = Color.FromArgb(14, 58, 64); Color emerald = Color.FromArgb(13, 148, 136);
-            var sideBar = new Panel { Dock = DockStyle.Left, Width = 235, BackColor = darkTeal, Padding = new Padding(14, 20, 14, 20) };
-            var lblBrand = new Label { Text = "الأمثل للبث الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 65, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+            var sideBar = new Panel { Dock = DockStyle.Left, Width = 235, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 20, 14, 20) };
+            var lblBrand = new Label { Text = "البث المدرسي الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 65, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
             var sep = new Panel { Dock = DockStyle.Top, Height = 2, BackColor = Color.FromArgb(30, 80, 88), Margin = new Padding(0, 8, 0, 16) };
 
-            var btnAdd = UIHelper.MakeSideBtn("➕  إضافة شاشة جديدة", emerald);
+            var btnAdd = UIHelper.MakeSideBtn("➕  إضافة شاشة جديدة", UIHelper.Emerald);
             btnAdd.Click += (s, e) => { using var dlg = new AddScreenDialog(Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1); if (dlg.ShowDialog() == DialogResult.OK) RefreshList(); };
             var btnUsers = UIHelper.MakeSideBtn("👥  إدارة المستخدمين", Color.FromArgb(20, 83, 92));
             btnUsers.Click += (s, e) => { using var dlg = new UsersDialog(); dlg.ShowDialog(); };
@@ -40,7 +39,7 @@ namespace SchoolServerApp
             sideBar.Controls.AddRange(new Control[] { lblVer, btnDel, btnEdit, btnUsers, btnAdd, sep, lblBrand });
 
             var topBar = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.White, Padding = new Padding(20, 10, 20, 10) };
-            lblStats = new Label { Text = $"السيرفر المركزي نشط: http://{Store.LocalIP}:8090", Dock = DockStyle.Fill, ForeColor = darkTeal, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
+            lblStats = new Label { Text = $"السيرفر المركزي نشط: http://{Store.LocalIP}:8090", Dock = DockStyle.Fill, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
             topBar.Controls.Add(lblStats);
 
             var mainBox = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new Padding(18, 14, 18, 14) };
@@ -48,9 +47,9 @@ namespace SchoolServerApp
 
             var statsRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 10) };
             for (int i = 0; i < 3; i++) statsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3f));
-            statsRow.Controls.Add(UIHelper.MakeStatCard("إجمالي الشاشات المضافة", out lblTotalCount, darkTeal), 0, 0);
-            statsRow.Controls.Add(UIHelper.MakeStatCard("الشاشات المتصلة الآن", out lblOnlineCount, emerald), 1, 0);
-            statsRow.Controls.Add(UIHelper.MakeStatCard("الشاشات غير المتصلة", out lblOfflineCount, Color.FromArgb(220, 38, 38)), 2, 0);
+            statsRow.Controls.Add(UIHelper.MakeStatCard("إجمالي الشاشات المضافة", "🖥", out lblTotalCount, UIHelper.DarkTeal), 0, 0);
+            statsRow.Controls.Add(UIHelper.MakeStatCard("الشاشات المتصلة الآن", "✅", out lblOnlineCount, UIHelper.Emerald), 1, 0);
+            statsRow.Controls.Add(UIHelper.MakeStatCard("الشاشات غير المتصلة", "⚠", out lblOfflineCount, Color.FromArgb(220, 38, 38)), 2, 0);
             mainBox.Controls.Add(statsRow, 0, 0);
 
             var cardSend = new ModernCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
@@ -60,7 +59,7 @@ namespace SchoolServerApp
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 85f)); grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28f));
             for (int i = 0; i < 3; i++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.3f));
 
-            var lblSec = new Label { Text = "مركز البث المباشر وإرسال التنبيهات (اضغط Enter للإرسال الفوري)", AutoSize = true, ForeColor = darkTeal, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) };
+            var lblSec = new Label { Text = "مركز البث المباشر وإرسال التنبيهات (اضغط Enter للإرسال الفوري)", AutoSize = true, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) };
             grid.Controls.Add(lblSec, 0, 0); grid.SetColumnSpan(lblSec, 6);
             grid.Controls.Add(MakeLbl("الشاشة المستهدفة:"), 0, 1); cmbTarget = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList }; grid.Controls.Add(cmbTarget, 1, 1);
             grid.Controls.Add(MakeLbl("نوع العرض:"), 2, 1); cmbMode = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -69,7 +68,7 @@ namespace SchoolServerApp
 
             lblVoice = MakeLbl("نوع الصوت:"); grid.Controls.Add(lblVoice, 4, 1);
             cmbVoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-            cmbVoice.Items.AddRange(new object[] { "صوت عربي (طبيعي)", "صوت عربي (هادئ وواضح)", "صوت محلي (بدون إنترنت)" });
+            cmbVoice.Items.AddRange(new object[] { "صوت رجالي سعودي (حامد)", "صوت نسائي سعودي (زارية)", "صوت محلي (بدون إنترنت)" });
             cmbVoice.SelectedIndex = 0; grid.Controls.Add(cmbVoice, 5, 1);
 
             lblDynamic = MakeLbl("رابط البث المباشر:"); grid.Controls.Add(lblDynamic, 0, 2);
@@ -87,7 +86,7 @@ namespace SchoolServerApp
             holder.Controls.AddRange(new Control[] { txtLiveUrl, txtMsg, filePanel });
             grid.Controls.Add(holder, 1, 2); grid.SetColumnSpan(holder, 4);
 
-            var btnSend = UIHelper.MakeBtn("🚀 تنفيذ الإرسال الآن", emerald, Point.Empty, new Size(190, 36));
+            var btnSend = UIHelper.MakeBtn("🚀 تنفيذ الإرسال الآن", UIHelper.Emerald, Point.Empty, new Size(190, 36));
             btnSend.Dock = DockStyle.Fill; btnSend.Click += (s, e) => SendCommand(); grid.Controls.Add(btnSend, 5, 2);
 
             cmbMode.SelectedIndex = 2; cardSend.Controls.Add(grid); mainBox.Controls.Add(cardSend, 0, 1);
