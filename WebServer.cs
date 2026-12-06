@@ -24,12 +24,7 @@ namespace SchoolServerApp
                 listener.Prefixes.Add("http://*:80/");
                 listener.Prefixes.Add("http://*:8090/");
                 try { listener.Start(); }
-                catch
-                {
-                    listener = new HttpListener();
-                    listener.Prefixes.Add("http://*:8090/");
-                    listener.Start();
-                }
+                catch { listener = new HttpListener(); listener.Prefixes.Add("http://*:8090/"); listener.Start(); }
                 while (true)
                 {
                     var ctx = listener.GetContext();
@@ -52,8 +47,7 @@ namespace SchoolServerApp
                     {
                         int nextId = Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1;
                         room = new Room { id = nextId, name = $"شاشة جديدة ({nextId})", device_ip = cip, last_seen = now, updated_at = now };
-                        Store.Rooms[nextId] = room;
-                        Store.Save();
+                        Store.Rooms[nextId] = room; Store.Save();
                     }
                     SendBytes(ctx, Encoding.UTF8.GetBytes("SCHOOL_SERVER_OK|" + (room?.id ?? 1) + "|" + (room?.name ?? "فصل")), "text/plain; charset=utf-8");
                 }
@@ -80,32 +74,21 @@ namespace SchoolServerApp
                     int dur = int.TryParse(ctx.Request.QueryString["duration"], out int d) ? d : 0;
                     string fileExt = ctx.Request.QueryString["ext"] ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                    string content = textVal;
-                    string audioPath = "";
+                    string content = textVal; string audioPath = "";
 
-                    if (mode == "live")
-                    {
-                        var extracted = await MediaExtractor.PrepareLinkAsync(textVal, now);
-                        mode = extracted.mode;
-                        content = extracted.content;
-                        dur = 0;
-                    }
+                    if (mode == "live") { var ex = await MediaExtractor.PrepareLinkAsync(textVal, now); mode = ex.mode; content = ex.content; dur = 0; }
                     else if (mode == "media" && !string.IsNullOrEmpty(fileExt))
                     {
                         string dest = now + fileExt;
                         using (var fs = File.Create(Path.Combine(Store.UploadsDir, dest))) ctx.Request.InputStream.CopyTo(fs);
                         content = "uploads/" + dest;
                     }
-                    else if (mode == "text")
-                    {
-                        audioPath = await VoiceGenerator.CreateSpeechAsync(textVal, now, voiceOpt);
-                    }
+                    else if (mode == "text") audioPath = await VoiceGenerator.CreateSpeechAsync(textVal, now, voiceOpt);
                     else dur = 0;
 
                     if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
                     else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
-                    Store.Save();
-                    SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
+                    Store.Save(); SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
                 }
                 else if (path.EndsWith("/display.php"))
                 {
@@ -126,13 +109,19 @@ namespace SchoolServerApp
                 else if (path.EndsWith("/push_stream"))
                 {
                     if (ctx.Request.QueryString["reset"] == "1") initChunk = null;
+                    var initBuf = new MemoryStream();
                     byte[] buf = new byte[32768]; int read;
                     while ((read = ctx.Request.InputStream.Read(buf, 0, buf.Length)) > 0)
                     {
                         byte[] chunk = new byte[read]; Array.Copy(buf, chunk, read);
-                        if (initChunk == null) initChunk = chunk;
+                        if (initChunk == null)
+                        {
+                            initBuf.Write(chunk, 0, chunk.Length);
+                            if (initBuf.Length >= 262144) initChunk = initBuf.ToArray();
+                        }
                         lock (clients) { for (int i = clients.Count - 1; i >= 0; i--) { try { clients[i].Write(chunk, 0, chunk.Length); clients[i].Flush(); } catch { clients.RemoveAt(i); } } }
                     }
+                    if (initChunk == null && initBuf.Length > 0) initChunk = initBuf.ToArray();
                     ctx.Response.Close();
                 }
                 else if (path.EndsWith("/live_stream"))
@@ -148,10 +137,8 @@ namespace SchoolServerApp
 
         private static void SendBytes(HttpListenerContext ctx, byte[] data, string mime)
         {
-            ctx.Response.ContentType = mime;
-            ctx.Response.ContentLength64 = data.Length;
-            ctx.Response.OutputStream.Write(data, 0, data.Length);
-            ctx.Response.Close();
+            ctx.Response.ContentType = mime; ctx.Response.ContentLength64 = data.Length;
+            ctx.Response.OutputStream.Write(data, 0, data.Length); ctx.Response.Close();
         }
     }
 }
