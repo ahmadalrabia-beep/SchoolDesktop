@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v5.5";
+        private const string AppVersion = "v5.6";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
@@ -16,6 +16,8 @@ namespace SchoolServerApp
         private FlowLayoutPanel filePanel;
         private Panel livePanel;
         private Button btnSend, btnCamLive, btnMicLive;
+        private NotifyIcon trayIcon;
+        private bool allowExit = false;
         private string selectedFile = "";
 
         public MainForm()
@@ -24,6 +26,8 @@ namespace SchoolServerApp
             Size = new Size(1160, 760); MinimumSize = new Size(980, 640); StartPosition = FormStartPosition.CenterScreen;
             RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; Font = new Font("Segoe UI", 10f); BackColor = UIHelper.SlateBg;
             if (File.Exists("app.ico")) Icon = new Icon("app.ico");
+
+            SetupTrayIcon();
 
             var sideBar = new Panel { Dock = DockStyle.Left, Width = 240, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 20, 14, 20) };
             var lblBrand = new Label { Text = "البث المدرسي الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 65, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
@@ -60,8 +64,34 @@ namespace SchoolServerApp
 
             BuildSendCard(mainBox); BuildRoomsList(mainBox);
             Controls.Add(mainBox); Controls.Add(topBar); Controls.Add(sideBar); RefreshList();
-            FormClosing += (s, e) => { WebcamStreamer.StopPreview(); WebcamStreamer.StopLive(); };
+
+            FormClosing += (s, e) =>
+            {
+                if (!allowExit && e.CloseReason == CloseReason.UserClosing)
+                {
+                    e.Cancel = true;
+                    Hide();
+                    trayIcon.ShowBalloonTip(2500, "السيرفر يعمل في الخلفية", "تم تصغير السيرفر بجانب الساعة لضمان استمرار اتصال الفصول.", ToolTipIcon.Info);
+                }
+                else
+                {
+                    WebcamStreamer.StopPreview(); WebcamStreamer.StopLive();
+                    trayIcon.Visible = false; trayIcon.Dispose();
+                }
+            };
+
             var timer = new System.Windows.Forms.Timer { Interval = 2000 }; timer.Tick += (s, e) => RefreshList(); timer.Start();
+        }
+
+        private void SetupTrayIcon()
+        {
+            var menu = new ContextMenuStrip { RightToLeft = RightToLeft.Yes };
+            menu.Items.Add("🖥  فتح لوحة تحكم السيرفر", null, (s, e) => { Show(); WindowState = FormWindowState.Normal; Activate(); });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("❌  إغلاق السيرفر نهائياً", null, (s, e) => { allowExit = true; Application.Exit(); });
+
+            trayIcon = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = "السيرفر المركزي للبث المدرسي", ContextMenuStrip = menu, Visible = true };
+            trayIcon.DoubleClick += (s, e) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
         }
 
         [STAThread]
