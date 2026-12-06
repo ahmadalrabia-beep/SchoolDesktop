@@ -26,15 +26,15 @@ jobs:
           dotnet publish SchoolServer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
           Copy-Item app.ico publish\app.ico
           $gh = "github." + "com"
-          $dlUrl = "https://$gh/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
-          Invoke-WebRequest -Uri $dlUrl -OutFile publish\yt-dlp.exe
+          Invoke-WebRequest -Uri "https://$gh/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile publish\yt-dlp.exe
+          Copy-Item (Get-Command ffmpeg.exe).Source publish\ffmpeg.exe
       - name: Create Setup Installer
         shell: pwsh
         run: |
           @"
           [Setup]
           AppName=SchoolServer
-          AppVersion=5.3
+          AppVersion=5.4
           DefaultDirName=C:\SchoolServer
           OutputDir=.
           OutputBaseFilename=SchoolServer_Setup
@@ -45,6 +45,7 @@ jobs:
           Source: "publish\SchoolServer.exe"; DestDir: "{app}"; Flags: ignoreversion
           Source: "publish\app.ico"; DestDir: "{app}"; Flags: ignoreversion
           Source: "publish\yt-dlp.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "publish\ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
           [Icons]
           Name: "{commondesktop}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
           Name: "{userstartup}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
