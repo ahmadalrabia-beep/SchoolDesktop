@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v5.4";
+        private const string AppVersion = "v5.5";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
@@ -28,10 +28,10 @@ namespace SchoolServerApp
             var sideBar = new Panel { Dock = DockStyle.Left, Width = 240, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 20, 14, 20) };
             var lblBrand = new Label { Text = "البث المدرسي الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 65, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
 
-            btnCamLive = UIHelper.MakeSideBtn("🎥  بث مباشر (كاميرا ومايك)", Color.FromArgb(220, 38, 38));
-            btnCamLive.Click += async (s, e) => await ToggleLiveBroadcast(false);
-            btnMicLive = UIHelper.MakeSideBtn("🎙  إذاعة صوتية (مايك فقط)", Color.FromArgb(217, 119, 6));
-            btnMicLive.Click += async (s, e) => await ToggleLiveBroadcast(true);
+            btnCamLive = UIHelper.MakeSideBtn("🎥  استوديو البث المباشر", Color.FromArgb(220, 38, 38));
+            btnCamLive.Click += (s, e) => OpenLiveStudio(false);
+            btnMicLive = UIHelper.MakeSideBtn("🎙  إذاعة صوتية حية", Color.FromArgb(217, 119, 6));
+            btnMicLive.Click += (s, e) => OpenLiveStudio(true);
 
             var btnAdd = UIHelper.MakeSideBtn("➕  إضافة شاشة جديدة", UIHelper.Emerald);
             btnAdd.Click += (s, e) => { using var dlg = new AddScreenDialog(Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1); if (dlg.ShowDialog() == DialogResult.OK) RefreshList(); };
@@ -60,7 +60,7 @@ namespace SchoolServerApp
 
             BuildSendCard(mainBox); BuildRoomsList(mainBox);
             Controls.Add(mainBox); Controls.Add(topBar); Controls.Add(sideBar); RefreshList();
-            FormClosing += (s, e) => WebcamStreamer.Stop();
+            FormClosing += (s, e) => { WebcamStreamer.StopPreview(); WebcamStreamer.StopLive(); };
             var timer = new System.Windows.Forms.Timer { Interval = 2000 }; timer.Tick += (s, e) => RefreshList(); timer.Start();
         }
 
