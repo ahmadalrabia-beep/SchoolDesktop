@@ -74,24 +74,39 @@ namespace SchoolServerApp
             string content = ""; string audioPath = "";
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
-            if (mode == "live") content = txtLiveUrl.Text.Trim();
-            else if (mode == "text")
+            btnSend.Enabled = false;
+            btnSend.Text = "⏳ جاري التجهيز...";
+            try
             {
-                content = txtMsg.Text.Trim();
-                if (string.IsNullOrEmpty(content)) return;
-                audioPath = await VoiceGenerator.CreateSpeechAsync(content, now, cmbVoice.SelectedIndex);
-            }
-            else if (mode == "media" && File.Exists(selectedFile))
-            {
-                string dest = now + Path.GetExtension(selectedFile);
-                File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true);
-                content = "uploads/" + dest;
-            }
+                if (mode == "live")
+                {
+                    var extracted = await MediaExtractor.PrepareLinkAsync(txtLiveUrl.Text.Trim(), now);
+                    mode = extracted.mode;
+                    content = extracted.content;
+                }
+                else if (mode == "text")
+                {
+                    content = txtMsg.Text.Trim();
+                    if (string.IsNullOrEmpty(content)) return;
+                    audioPath = await VoiceGenerator.CreateSpeechAsync(content, now, cmbVoice.SelectedIndex);
+                }
+                else if (mode == "media" && File.Exists(selectedFile))
+                {
+                    string dest = now + Path.GetExtension(selectedFile);
+                    File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true);
+                    content = "uploads/" + dest;
+                }
 
-            if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
-            else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-').First().Trim()), out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
-            Store.Save(); RefreshList();
-            if (mode == "text") txtMsg.Clear();
+                if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
+                else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-').First().Trim()), out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
+                Store.Save(); RefreshList();
+                if (mode == "text") txtMsg.Clear();
+            }
+            finally
+            {
+                btnSend.Enabled = true;
+                btnSend.Text = "🚀 تنفيذ الإرسال الآن";
+            }
         }
 
         private void RefreshList()
