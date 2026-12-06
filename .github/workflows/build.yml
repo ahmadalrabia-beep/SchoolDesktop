@@ -27,7 +27,9 @@ jobs:
           Copy-Item app.ico publish\app.ico
           $gh = "github." + "com"
           Invoke-WebRequest -Uri "https://$gh/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile publish\yt-dlp.exe
-          Copy-Item (Get-Command ffmpeg.exe).Source publish\ffmpeg.exe
+          Invoke-WebRequest -Uri "https://$gh/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ff_tmp
+          Copy-Item "ff_tmp\*\bin\ffmpeg.exe" publish\ffmpeg.exe
       - name: Create Setup Installer
         shell: pwsh
         run: |
