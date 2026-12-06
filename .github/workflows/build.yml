@@ -31,21 +31,24 @@ jobs:
           @"
           [Setup]
           AppName=SchoolServer
-          AppVersion=3.3
+          AppVersion=4.1
           DefaultDirName=C:\SchoolServer
           OutputDir=.
           OutputBaseFilename=SchoolServer_Setup
           SetupIconFile=app.ico
           PrivilegesRequired=admin
+          CloseApplications=force
           [Files]
-          Source: "publish\SchoolServer.exe"; DestDir: "{app}"
-          Source: "publish\app.ico"; DestDir: "{app}"
+          Source: "publish\SchoolServer.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "publish\app.ico"; DestDir: "{app}"; Flags: ignoreversion
           [Icons]
           Name: "{commondesktop}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
           Name: "{userstartup}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
           [Run]
           Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""SchoolServer Port 80"""; Flags: runhidden
           Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""SchoolServer Port 80"" dir=in action=allow protocol=TCP localport=80"; Flags: runhidden
+          Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""SchoolServer 8090"""; Flags: runhidden
+          Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""SchoolServer 8090"" dir=in action=allow protocol=TCP localport=8090"; Flags: runhidden
           Filename: "{app}\SchoolServer.exe"; Flags: nowait postinstall skipifsilent shellexec
           "@ | Out-File -Encoding UTF8 setup.iss
           iscc setup.iss
