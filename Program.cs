@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v5.1";
+        private const string AppVersion = "v5.2";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
@@ -68,7 +68,8 @@ namespace SchoolServerApp
 
             lblVoice = MakeLbl("نوع الصوت:"); grid.Controls.Add(lblVoice, 4, 1);
             cmbVoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-            cmbVoice.Items.AddRange(new object[] { "صوت رجالي سعودي (حامد)", "صوت نسائي سعودي (زارية)", "صوت محلي (بدون إنترنت)" });
+            cmbVoice.Items.AddRange(new object[] { "الصوت القياسي (طبيعي وواضح)", "الصوت الهادئ (نبرة متأنية)", "الصوت المحلي (بدون إنترنت)" });
+
             cmbVoice.SelectedIndex = 0; grid.Controls.Add(cmbVoice, 5, 1);
 
             lblDynamic = MakeLbl("رابط البث المباشر:"); grid.Controls.Add(lblDynamic, 0, 2);
