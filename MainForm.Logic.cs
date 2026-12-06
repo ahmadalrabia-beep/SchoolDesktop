@@ -21,10 +21,22 @@ namespace SchoolServerApp
             else if (selFirst?.Tag is int sid) targetId = sid;
             if (targetId == -1 || !Store.Rooms.TryGetValue(targetId, out var room)) { MessageBox.Show("يرجى تحديد شاشة لتعديل اسمها."); return; }
 
-            string input = Microsoft.VisualBasic.Interaction.InputBox("أدخل الاسم الجديد للفصل أو الشاشة:", "تعديل اسم الشاشة", room.name);
-            if (!string.IsNullOrWhiteSpace(input))
+            using var dlg = new Form
             {
-                room.name = input.Trim();
+                Text = "تعديل اسم الشاشة", Size = new Size(420, 215), StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+                RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = new Font("Segoe UI", 10f), BackColor = UIHelper.SlateBg
+            };
+            var top = UIHelper.MakeHeader("✏  تعديل اسم الفصل أو الشاشة");
+            var txt = new TextBox { Text = room.name, Location = new Point(25, 76), Width = 355 };
+            var btnOk = UIHelper.MakeBtn("✔ حفظ الاسم الجديد", UIHelper.Emerald, new Point(25, 120), new Size(355, 38));
+            btnOk.Click += (s, e) => { dlg.DialogResult = DialogResult.OK; dlg.Close(); };
+            dlg.Controls.AddRange(new Control[] { btnOk, txt, top });
+            dlg.AcceptButton = btnOk;
+
+            if (dlg.ShowDialog() == DialogResult.OK && !string.IsNullOrWhiteSpace(txt.Text))
+            {
+                room.name = txt.Text.Trim();
                 room.updated_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 Store.Save(); RefreshList();
             }
@@ -106,7 +118,7 @@ namespace SchoolServerApp
                 var lvi = new ListViewItem(r.id.ToString()) { Tag = r.id, Checked = checkedIds.Contains(r.id) };
                 lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
                 lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(r.mode); lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
-                lvi.ForeColor = on ? Color.FromArgb(13, 148, 136) : Color.FromArgb(100, 116, 139);
+                lvi.ForeColor = on ? UIHelper.Emerald : Color.FromArgb(185, 28, 28);
                 lvRooms.Items.Add(lvi);
             }
             lvRooms.EndUpdate();
