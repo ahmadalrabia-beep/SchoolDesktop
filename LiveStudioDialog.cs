@@ -8,6 +8,8 @@ namespace SchoolServerApp
     {
         private PictureBox picPreview;
         private RadioButton rbCamAndMic, rbMicOnly;
+        private ComboBox cmbQuality, cmbGain;
+        private ProgressBar pbMic;
         private Button btnToggleBroadcast;
         private Label lblState;
         private Action<bool, bool> onBroadcastStateChanged;
@@ -16,7 +18,7 @@ namespace SchoolServerApp
         {
             onBroadcastStateChanged = onStateChanged;
             Text = "استوديو البث المباشر والمعاينة الآمنة";
-            Size = new Size(720, 560);
+            Size = new Size(740, 610);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false;
@@ -24,61 +26,77 @@ namespace SchoolServerApp
             Font = new Font("Segoe UI", 10f);
             BackColor = UIHelper.SlateBg;
 
-            var top = UIHelper.MakeHeader("🎥  استوديو البث المباشر (معاينة الكاميرا والصوت قبل الإرسال للفصول)");
+            var top = UIHelper.MakeHeader("🎥  استوديو البث المباشر (معاينة الكاميرا ومؤشر المايكروفون قبل الإرسال)");
+            picPreview = new PictureBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(15, 23, 42), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(16) };
 
-            picPreview = new PictureBox
-            {
-                Dock = DockStyle.Fill, BackColor = Color.FromArgb(15, 23, 42),
-                SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(16)
-            };
+            var controlsBox = new Panel { Dock = DockStyle.Bottom, Height = 185, BackColor = Color.White, Padding = new Padding(18, 10, 18, 12) };
 
-            var controlsBox = new Panel { Dock = DockStyle.Bottom, Height = 135, BackColor = Color.White, Padding = new Padding(18, 10, 18, 12) };
-
-            rbCamAndMic = new RadioButton { Text = "🎥 بث فيديو عالي الجودة + صوت (الكاميرا والمايكروفون)", Location = new Point(340, 12), AutoSize = true, Checked = !startAsAudioOnly, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
-            rbMicOnly = new RadioButton { Text = "🎙 إذاعة مدرسية حية (صوت المايكروفون فقط)", Location = new Point(25, 12), AutoSize = true, Checked = startAsAudioOnly, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
-
+            rbCamAndMic = new RadioButton { Text = "🎥 بث فيديو + صوت", Location = new Point(540, 12), AutoSize = true, Checked = !startAsAudioOnly, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
+            rbMicOnly = new RadioButton { Text = "🎙 إذاعة صوتية (مايك فقط)", Location = new Point(340, 12), AutoSize = true, Checked = startAsAudioOnly, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
             rbCamAndMic.CheckedChanged += (s, e) => UpdatePreviewMode();
             rbMicOnly.CheckedChanged += (s, e) => UpdatePreviewMode();
+
+            cmbQuality = new ComboBox { Location = new Point(175, 10), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbQuality.Items.AddRange(new object[] { "جودة عالية (HD 720p)", "جودة متوسطة (480p)" });
+            cmbQuality.SelectedIndex = 0;
+
+            cmbGain = new ComboBox { Location = new Point(20, 10), Width = 145, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbGain.Items.AddRange(new object[] { "صوت قياسي (100%)", "تضخيم الصوت (150%)", "تضخيم عالي (200%)" });
+            cmbGain.SelectedIndex = 1;
+
+            var lblMic = new Label { Text = "🎤 مستوى صوت المايكروفون:", Location = new Point(510, 50), AutoSize = true, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
+            pbMic = new ProgressBar { Location = new Point(20, 48), Size = new Size(480, 22), Maximum = 100 };
 
             lblState = new Label
             {
                 Text = "🟡 وضع المعاينة فقط — الصورة ظاهرة لك وحدك ولم يتم الإرسال للفصول بعد",
-                Location = new Point(25, 46), Size = new Size(650, 26), ForeColor = Color.FromArgb(180, 83, 9), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+                Location = new Point(20, 82), Size = new Size(680, 26), ForeColor = Color.FromArgb(180, 83, 9), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
             };
 
-            btnToggleBroadcast = UIHelper.MakeBtn("🔴 ابدأ البث المباشر للفصول الآن", UIHelper.Emerald, new Point(25, 80), new Size(650, 42));
+            btnToggleBroadcast = UIHelper.MakeBtn("🔴 ابدأ البث المباشر للفصول الآن", UIHelper.Emerald, new Point(20, 118), new Size(680, 44));
             btnToggleBroadcast.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
             btnToggleBroadcast.Click += async (s, e) => await ToggleStream();
 
-            controlsBox.Controls.AddRange(new Control[] { rbCamAndMic, rbMicOnly, lblState, btnToggleBroadcast });
+            controlsBox.Controls.AddRange(new Control[] { rbCamAndMic, rbMicOnly, cmbQuality, cmbGain, lblMic, pbMic, lblState, btnToggleBroadcast });
             Controls.Add(picPreview); Controls.Add(controlsBox); Controls.Add(top);
 
-            Shown += (s, e) => UpdatePreviewMode();
-            FormClosing += (s, e) => { WebcamStreamer.StopPreview(); if (WebcamStreamer.IsStreaming) { WebcamStreamer.StopLive(); onBroadcastStateChanged?.Invoke(false, rbMicOnly.Checked); } };
+            Shown += (s, e) =>
+            {
+                MicMonitor.Start(lvl => { if (!IsDisposed && pbMic.IsHandleCreated) try { BeginInvoke(() => pbMic.Value = lvl); } catch { } });
+                UpdatePreviewMode();
+            };
+            FormClosing += (s, e) =>
+            {
+                MicMonitor.Stop();
+                WebcamStreamer.StopPreview();
+                if (WebcamStreamer.IsStreaming) { WebcamStreamer.StopLive(); onBroadcastStateChanged?.Invoke(false, rbMicOnly.Checked); }
+            };
+        }
+
+        private void ShowFrame(Image img)
+        {
+            if (!IsDisposed && picPreview.IsHandleCreated)
+            {
+                try { BeginInvoke(() => { var old = picPreview.Image; picPreview.Image = img; old?.Dispose(); }); } catch { img.Dispose(); }
+            }
+            else img.Dispose();
         }
 
         private void UpdatePreviewMode()
         {
             if (WebcamStreamer.IsStreaming) return;
+            cmbQuality.Enabled = !rbMicOnly.Checked;
             if (rbMicOnly.Checked)
             {
-                WebcamStreamer.StopPreview();
-                picPreview.Image = null;
-                lblState.Text = "🎙 وضع الإذاعة الصوتية جاهز — لن يتم فتح الكاميرا، وسيُبث صوت المايكروفون فقط";
+                WebcamStreamer.StopPreview(); picPreview.Image = null;
+                lblState.Text = "🎙 وضع الإذاعة الصوتية جاهز — تحدث في المايكروفون وتأكد من تحرك المؤشر بالأعلى";
                 lblState.ForeColor = UIHelper.DarkTeal;
             }
             else
             {
-                lblState.Text = "🟡 وضع المعاينة الآمنة — تأكد من وضوح الصورة قبل الضغط على بدء البث";
+                lblState.Text = "🟡 وضع المعاينة الآمنة — تأكد من وضوح الصورة وصوت المايك قبل بدء البث";
                 lblState.ForeColor = Color.FromArgb(180, 83, 9);
-                _ = WebcamStreamer.StartPreviewAsync(img =>
-                {
-                    if (!IsDisposed && picPreview.IsHandleCreated)
-                    {
-                        try { Invoke(() => { var old = picPreview.Image; picPreview.Image = img; old?.Dispose(); }); } catch { img.Dispose(); }
-                    }
-                    else img.Dispose();
-                });
+                _ = WebcamStreamer.StartPreviewAsync(ShowFrame);
             }
         }
 
@@ -91,14 +109,17 @@ namespace SchoolServerApp
                 onBroadcastStateChanged?.Invoke(false, audioOnly);
                 btnToggleBroadcast.Text = "🔴 ابدأ البث المباشر للفصول الآن";
                 btnToggleBroadcast.BackColor = UIHelper.Emerald;
-                rbCamAndMic.Enabled = true; rbMicOnly.Enabled = true;
+                rbCamAndMic.Enabled = true; rbMicOnly.Enabled = true; cmbGain.Enabled = true;
                 UpdatePreviewMode();
                 return;
             }
 
+            double gain = cmbGain.SelectedIndex switch { 1 => 1.5, 2 => 2.0, _ => 1.0 };
+            bool hd = cmbQuality.SelectedIndex == 0;
+
             btnToggleBroadcast.Enabled = false;
             btnToggleBroadcast.Text = "⏳ جاري بدء البث عالي الجودة...";
-            bool ok = await WebcamStreamer.StartLiveAsync(Store.LocalIP, audioOnly);
+            bool ok = await WebcamStreamer.StartLiveAsync(Store.LocalIP, audioOnly, gain, hd, ShowFrame);
             btnToggleBroadcast.Enabled = true;
 
             if (!ok)
@@ -109,8 +130,8 @@ namespace SchoolServerApp
                 return;
             }
 
-            rbCamAndMic.Enabled = false; rbMicOnly.Enabled = false;
-            lblState.Text = audioOnly ? "🔴 جاري بث الإذاعة الصوتية الحية الآن إلى الفصول المستهدفة!" : "🔴 على الهواء مباشرة الآن — الفيديو والصوت يُبثان للفصول!";
+            rbCamAndMic.Enabled = false; rbMicOnly.Enabled = false; cmbQuality.Enabled = false; cmbGain.Enabled = false;
+            lblState.Text = audioOnly ? "🔴 الإذاعة الصوتية حية الآن في الفصول المستهدفة!" : "🔴 على الهواء مباشرة الآن — المعاينة مستمرة أمامك والفيديو يُبث للفصول!";
             lblState.ForeColor = Color.FromArgb(220, 38, 38);
             btnToggleBroadcast.Text = "⏹ إيقاف البث المباشر وإعادة الشاشات للساعة";
             btnToggleBroadcast.BackColor = Color.FromArgb(220, 38, 38);
