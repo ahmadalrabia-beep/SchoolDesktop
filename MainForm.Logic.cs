@@ -72,6 +72,7 @@ namespace SchoolServerApp
             if (Store.Rooms.IsEmpty) return;
             string mode = cmbMode.SelectedIndex switch { 0 => "live", 1 => "media", 2 => "text", _ => "idle" };
             string content = ""; string audioPath = "";
+            int dur = (mode == "text" || mode == "media") ? GetDurationSeconds() : 0;
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
             btnSend.Enabled = false;
@@ -97,8 +98,8 @@ namespace SchoolServerApp
                     content = "uploads/" + dest;
                 }
 
-                if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
-                else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-').First().Trim()), out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
+                if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = "غرفة التحكم"; r.updated_at = now; }
+                else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-').First().Trim()), out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = "غرفة التحكم"; r.updated_at = now; }
                 Store.Save(); RefreshList();
                 if (mode == "text") txtMsg.Clear();
             }
