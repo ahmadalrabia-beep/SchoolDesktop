@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -17,6 +18,26 @@ namespace SchoolServerApp
 
         public static void Start()
         {
+            Task.Run(() =>
+            {
+                try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer UDP 8895\" dir=in action=allow protocol=UDP localport=8895") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
+                try
+                {
+                    using var udp = new UdpClient(8895);
+                    while (true)
+                    {
+                        var ep = new IPEndPoint(IPAddress.Any, 0);
+                        byte[] data = udp.Receive(ref ep);
+                        if (Encoding.UTF8.GetString(data).Contains("FIND_SCHOOL_SERVER"))
+                        {
+                            byte[] reply = Encoding.UTF8.GetBytes("SCHOOL_SERVER_HERE|" + Store.LocalIP);
+                            udp.Send(reply, reply.Length, ep);
+                        }
+                    }
+                }
+                catch { }
+            });
+
             Task.Run(() =>
             {
                 try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer 8090\" dir=in action=allow protocol=TCP localport=8090") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
