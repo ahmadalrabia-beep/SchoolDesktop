@@ -7,6 +7,7 @@ namespace SchoolServerApp
     public class LiveStudioDialog : Form
     {
         private PictureBox picPreview;
+        private Panel radioPreviewCard;
         private RadioButton rbCamAndMic, rbMicOnly;
         private ComboBox cmbQuality, cmbGain;
         private ProgressBar pbMic;
@@ -27,7 +28,18 @@ namespace SchoolServerApp
             BackColor = UIHelper.SlateBg;
 
             var top = UIHelper.MakeHeader("🎥  استوديو البث المباشر (معاينة الكاميرا ومؤشر المايكروفون قبل الإرسال)");
-            picPreview = new PictureBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(15, 23, 42), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(16) };
+
+            var previewHolder = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16) };
+            picPreview = new PictureBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(15, 23, 42), SizeMode = PictureBoxSizeMode.Zoom };
+
+            radioPreviewCard = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(11, 19, 43), Visible = false };
+            var lblBadge = new Label { Text = "📢 تنبيه وارد من: إذاعة حية (غرفة التحكم)", Dock = DockStyle.Top, Height = 46, BackColor = Color.FromArgb(220, 38, 38), ForeColor = Color.White, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+            var lblRadioMsg = new Label { Text = "🎙 إذاعة مدرسية حية الآن\nيرجى الاستماع للتوجيهات الواردة...", Dock = DockStyle.Fill, ForeColor = Color.White, Font = new Font("Segoe UI", 18f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+            radioPreviewCard.Controls.Add(lblRadioMsg);
+            radioPreviewCard.Controls.Add(lblBadge);
+
+            previewHolder.Controls.Add(picPreview);
+            previewHolder.Controls.Add(radioPreviewCard);
 
             var controlsBox = new Panel { Dock = DockStyle.Bottom, Height = 185, BackColor = Color.White, Padding = new Padding(18, 10, 18, 12) };
 
@@ -47,18 +59,14 @@ namespace SchoolServerApp
             var lblMic = new Label { Text = "🎤 مستوى صوت المايكروفون:", Location = new Point(510, 50), AutoSize = true, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
             pbMic = new ProgressBar { Location = new Point(20, 48), Size = new Size(480, 22), Maximum = 100 };
 
-            lblState = new Label
-            {
-                Text = "🟡 وضع المعاينة فقط — الصورة ظاهرة لك وحدك ولم يتم الإرسال للفصول بعد",
-                Location = new Point(20, 82), Size = new Size(680, 26), ForeColor = Color.FromArgb(180, 83, 9), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
-            };
+            lblState = new Label { Text = "🟡 وضع المعاينة فقط — الصورة ظاهرة لك وحدك ولم يتم الإرسال للفصول بعد", Location = new Point(20, 82), Size = new Size(680, 26), ForeColor = Color.FromArgb(180, 83, 9), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) };
 
             btnToggleBroadcast = UIHelper.MakeBtn("🔴 ابدأ البث المباشر للفصول الآن", UIHelper.Emerald, new Point(20, 118), new Size(680, 44));
             btnToggleBroadcast.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
             btnToggleBroadcast.Click += async (s, e) => await ToggleStream();
 
             controlsBox.Controls.AddRange(new Control[] { rbCamAndMic, rbMicOnly, cmbQuality, cmbGain, lblMic, pbMic, lblState, btnToggleBroadcast });
-            Controls.Add(picPreview); Controls.Add(controlsBox); Controls.Add(top);
+            Controls.Add(previewHolder); Controls.Add(controlsBox); Controls.Add(top);
 
             Shown += (s, e) =>
             {
@@ -88,12 +96,16 @@ namespace SchoolServerApp
             cmbQuality.Enabled = !rbMicOnly.Checked;
             if (rbMicOnly.Checked)
             {
-                WebcamStreamer.StopPreview(); picPreview.Image = null;
-                lblState.Text = "🎙 وضع الإذاعة الصوتية جاهز — تحدث في المايكروفون وتأكد من تحرك المؤشر بالأعلى";
+                WebcamStreamer.StopPreview();
+                picPreview.Visible = false;
+                radioPreviewCard.Visible = true;
+                lblState.Text = "🎙 وضع الإذاعة الصوتية جاهز — هذه البطاقة ستظهر للطلاب أثناء حديثك";
                 lblState.ForeColor = UIHelper.DarkTeal;
             }
             else
             {
+                radioPreviewCard.Visible = false;
+                picPreview.Visible = true;
                 lblState.Text = "🟡 وضع المعاينة الآمنة — تأكد من وضوح الصورة وصوت المايك قبل بدء البث";
                 lblState.ForeColor = Color.FromArgb(180, 83, 9);
                 _ = WebcamStreamer.StartPreviewAsync(ShowFrame);
