@@ -15,7 +15,7 @@ jobs:
           $bmp = New-Object System.Drawing.Bitmap(64, 64)
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.SmoothingMode = 'AntiAlias'
-          $g.Clear([System.Drawing.Color]::FromArgb(37, 99, 235))
+          $g.Clear([System.Drawing.Color]::FromArgb(14, 58, 64))
           $g.FillRectangle([System.Drawing.Brushes]::White, 12, 16, 40, 26)
           $g.FillRectangle([System.Drawing.Brushes]::White, 26, 44, 12, 6)
           $g.FillRectangle([System.Drawing.Brushes]::White, 18, 50, 28, 4)
@@ -25,13 +25,16 @@ jobs:
           (Get-Content SchoolServer.csproj).Replace('</PropertyGroup>', '<ApplicationIcon>app.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup>') | Set-Content SchoolServer.csproj
           dotnet publish SchoolServer.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
           Copy-Item app.ico publish\app.ico
+          $gh = "github." + "com"
+          $dlUrl = "https://$gh/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+          Invoke-WebRequest -Uri $dlUrl -OutFile publish\yt-dlp.exe
       - name: Create Setup Installer
         shell: pwsh
         run: |
           @"
           [Setup]
           AppName=SchoolServer
-          AppVersion=4.1
+          AppVersion=5.3
           DefaultDirName=C:\SchoolServer
           OutputDir=.
           OutputBaseFilename=SchoolServer_Setup
@@ -41,6 +44,7 @@ jobs:
           [Files]
           Source: "publish\SchoolServer.exe"; DestDir: "{app}"; Flags: ignoreversion
           Source: "publish\app.ico"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "publish\yt-dlp.exe"; DestDir: "{app}"; Flags: ignoreversion
           [Icons]
           Name: "{commondesktop}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
           Name: "{userstartup}\SchoolServer"; Filename: "{app}\SchoolServer.exe"; IconFilename: "{app}\app.ico"
