@@ -25,36 +25,12 @@ namespace SchoolServerApp
                 var (videoDev, _) = DetectDevices(ffmpeg);
                 if (string.IsNullOrEmpty(videoDev)) return;
 
-                var psi = new ProcessStartInfo(ffmpeg, $"-f dshow -rtbufsize 100M -i video=\"{videoDev}\" -vf scale=640:-1 -r 15 -f image2pipe -vcodec mjpeg -q:v 5 -")
+                var psi = new ProcessStartInfo(ffmpeg, $"-f dshow -rtbufsize 100M -video_size 1280x720 -i video=\"{videoDev}\" -vf scale=640:-1 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -")
                 {
                     RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
                 };
                 previewProc = Process.Start(psi);
-                if (previewProc == null) return;
-
-                var ms = new MemoryStream();
-                byte[] buf = new byte[16384];
-                int prev = -1;
-                try
-                {
-                    var s = previewProc.StandardOutput.BaseStream;
-                    int read;
-                    while ((read = s.Read(buf, 0, buf.Length)) > 0)
-                    {
-                        for (int i = 0; i < read; i++)
-                        {
-                            int b = buf[i];
-                            if (prev == 0xFF && b == 0xD8) { ms.SetLength(0); ms.WriteByte(0xFF); }
-                            ms.WriteByte((byte)b);
-                            if (prev == 0xFF && b == 0xD9 && ms.Length > 100)
-                            {
-                                try { using var tmp = new MemoryStream(ms.ToArray()); onFrame?.Invoke(Image.FromStream(tmp)); } catch { }
-                            }
-                            prev = b;
-                        }
-                    }
-                }
-                catch { }
+                if (previewProc != null) ReadMjpegStream(previewProc.StandardOutput.BaseStream, onFrame);
             });
         }
 
@@ -64,7 +40,7 @@ namespace SchoolServerApp
             previewProc = null;
         }
 
-        public static Task<bool> StartLiveAsync(string serverIp, bool audioOnly)
+        public static Task<bool> StartLiveAsync(string serverIp, bool audioOnly, double volumeGain, bool highQuality, Action<Image> onPreviewFrame)
         {
             return Task.Run(() =>
             {
@@ -75,24 +51,64 @@ namespace SchoolServerApp
 
                 var (videoDev, audioDev) = DetectDevices(ffmpeg);
                 string pushUrl = $"http://{serverIp}:8090/push_stream?reset=1";
-                string args = "";
+                string volFilter = $"-af \"volume={volumeGain.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}\"";
+                string res = highQuality ? "1280x720" : "854x480";
+                string bitrate = highQuality ? "4000k" : "2000k";
 
                 if (!audioOnly && !string.IsNullOrEmpty(videoDev))
                 {
-                    string inPart = !string.IsNullOrEmpty(audioDev) ? $"-f dshow -rtbufsize 150M -i video=\"{videoDev}\":audio=\"{audioDev}\"" : $"-f dshow -rtbufsize 150M -i video=\"{videoDev}\"";
-                    string audPart = !string.IsNullOrEmpty(audioDev) ? "-c:a aac -b:a 160k -ar 44100" : "";
-                    args = $"{inPart} -vf scale=1280:-2 -r 25 -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -b:v 3500k -maxrate 4000k -bufsize 6000k -g 25 {audPart} -f mpegts \"{pushUrl}\"";
+                    string inPart = !string.IsNullOrEmpty(audioDev) ? $"-f dshow -rtbufsize 150M -video_size {res} -framerate 30 -i video=\"{videoDev}\":audio=\"{audioDev}\"" : $"-f dshow -rtbufsize 150M -video_size {res} -framerate 30 -i video=\"{videoDev}\"";
+                    string audPart = !string.IsNullOrEmpty(audioDev) ? $"{volFilter} -c:a aac -b:a 160k -ar 44100" : "";
+                    string liveOut = $"-map 0:v {(string.IsNullOrEmpty(audioDev) ? "" : "-map 0:a")} -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v {bitrate} -maxrate {bitrate} -bufsize {bitrate} -g 15 -keyint_min 15 {audPart} -muxdelay 0 -muxpreload 0 -f mpegts \"{pushUrl}\"";
+                    string prevOut = "-map 0:v -vf scale=640:-1 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -";
+
+                    streamProc = Process.Start(new ProcessStartInfo(ffmpeg, $"-fflags nobuffer -flags low_delay {inPart} {liveOut} {prevOut}") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true });
+                    Thread.Sleep(1200);
+
+                    if (!IsStreaming)
+                    {
+                        string fallbackIn = !string.IsNullOrEmpty(audioDev) ? $"-f dshow -rtbufsize 150M -i video=\"{videoDev}\":audio=\"{audioDev}\"" : $"-f dshow -rtbufsize 150M -i video=\"{videoDev}\"";
+                        streamProc = Process.Start(new ProcessStartInfo(ffmpeg, $"-fflags nobuffer -flags low_delay {fallbackIn} {liveOut} {prevOut}") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true });
+                        Thread.Sleep(1200);
+                    }
+                    if (IsStreaming && streamProc != null) Task.Run(() => ReadMjpegStream(streamProc.StandardOutput.BaseStream, onPreviewFrame));
+                    return IsStreaming;
                 }
                 else if (!string.IsNullOrEmpty(audioDev))
                 {
-                    args = $"-f lavfi -i color=c=#0E3A40:s=854x480:r=10 -f dshow -i audio=\"{audioDev}\" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 300k -g 10 -c:a aac -b:a 160k -ar 44100 -f mpegts \"{pushUrl}\"";
+                    string args = $"-fflags nobuffer -flags low_delay -f lavfi -i color=c=#0E3A40:s=320x240:r=5 -f dshow -audio_buffer_size 50 -i audio=\"{audioDev}\" {volFilter} -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 100k -g 5 -c:a aac -b:a 160k -ar 44100 -muxdelay 0 -muxpreload 0 -f mpegts \"{pushUrl}\"";
+                    streamProc = Process.Start(new ProcessStartInfo(ffmpeg, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true });
+                    Thread.Sleep(1200);
+                    return IsStreaming;
                 }
-                else return false;
-
-                streamProc = Process.Start(new ProcessStartInfo(ffmpeg, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true });
-                Thread.Sleep(1500);
-                return IsStreaming;
+                return false;
             });
+        }
+
+        private static void ReadMjpegStream(Stream s, Action<Image> onFrame)
+        {
+            var ms = new MemoryStream();
+            byte[] buf = new byte[16384];
+            int prev = -1;
+            try
+            {
+                int read;
+                while ((read = s.Read(buf, 0, buf.Length)) > 0)
+                {
+                    for (int i = 0; i < read; i++)
+                    {
+                        int b = buf[i];
+                        if (prev == 0xFF && b == 0xD8) { ms.SetLength(0); ms.WriteByte(0xFF); }
+                        ms.WriteByte((byte)b);
+                        if (prev == 0xFF && b == 0xD9 && ms.Length > 100)
+                        {
+                            try { using var tmp = new MemoryStream(ms.ToArray()); onFrame?.Invoke(Image.FromStream(tmp)); } catch { }
+                        }
+                        prev = b;
+                    }
+                }
+            }
+            catch { }
         }
 
         public static void StopLive()
