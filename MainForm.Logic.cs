@@ -59,22 +59,29 @@ namespace SchoolServerApp
             }
         }
 
-        private void SendCommand()
+        private async void SendCommand()
         {
             if (Store.Rooms.IsEmpty) return;
             string mode = cmbMode.SelectedIndex switch { 0 => "live", 1 => "media", 2 => "text", _ => "idle" };
             string content = "";
+            string audioPath = "";
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
             if (mode == "live") content = txtLiveUrl.Text.Trim();
-            else if (mode == "text") content = txtMsg.Text.Trim();
+            else if (mode == "text")
+            {
+                content = txtMsg.Text.Trim();
+                audioPath = await VoiceGenerator.CreateSpeechMp3Async(content, now);
+            }
             else if (mode == "media" && File.Exists(selectedFile))
             {
                 string dest = now + Path.GetExtension(selectedFile);
                 File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true);
                 content = "uploads/" + dest;
             }
-            if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.sender = "غرفة التحكم"; r.updated_at = now; }
-            else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-')[0].Trim()), out var r)) { r.mode = mode; r.content = content; r.sender = "غرفة التحكم"; r.updated_at = now; }
+
+            if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
+            else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-')[0].Trim()), out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = "غرفة التحكم"; r.updated_at = now; }
             Store.Save(); RefreshList();
             MessageBox.Show("تم إرسال الأمر وتحديث الشاشات بنجاح!", "نظام البث المدرسي", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
