@@ -76,6 +76,7 @@ namespace SchoolServerApp
                     string mode = ctx.Request.QueryString["mode"] ?? "idle";
                     string textVal = Uri.UnescapeDataString(ctx.Request.QueryString["text"] ?? "");
                     string senderVal = Uri.UnescapeDataString(ctx.Request.QueryString["sender"] ?? "الإدارة");
+                    int voiceOpt = int.TryParse(ctx.Request.QueryString["voice"], out int v) ? v : 0;
                     string fileExt = ctx.Request.QueryString["ext"] ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     string content = textVal;
@@ -89,7 +90,7 @@ namespace SchoolServerApp
                     }
                     else if (mode == "text")
                     {
-                        audioPath = await VoiceGenerator.CreateSpeechMp3Async(textVal, now);
+                        audioPath = await VoiceGenerator.CreateSpeechAsync(textVal, now, voiceOpt);
                     }
 
                     if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = senderVal; r.updated_at = now; }
