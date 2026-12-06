@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ namespace SchoolServerApp
     {
         private static Process previewProc;
         private static Process streamProc;
+        public static string LastError = "";
         public static bool IsStreaming => streamProc != null && !streamProc.HasExited;
 
         public static Task StartPreviewAsync(Action<Image> onFrame)
@@ -19,24 +21,28 @@ namespace SchoolServerApp
             return Task.Run(() =>
             {
                 StopPreview();
+                Thread.Sleep(350);
                 string ffmpeg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg.exe");
                 if (!File.Exists(ffmpeg)) return;
 
                 var (videoDev, _) = DetectDevices(ffmpeg);
                 if (string.IsNullOrEmpty(videoDev)) return;
 
-                var psi = new ProcessStartInfo(ffmpeg, $"-f dshow -rtbufsize 100M -vcodec mjpeg -video_size 1280x720 -i video=\"{videoDev}\" -vf scale=640:-1 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -")
+                var psi = new ProcessStartInfo(ffmpeg, $"-f dshow -rtbufsize 100M -video_size 1280x720 -i video=\"{videoDev}\" -vf scale=640:-2 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -")
                 {
                     RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
                 };
                 previewProc = Process.Start(psi);
+                previewProc?.BeginErrorReadLine();
                 Thread.Sleep(500);
+
                 if (previewProc == null || previewProc.HasExited)
                 {
-                    previewProc = Process.Start(new ProcessStartInfo(ffmpeg, $"-f dshow -rtbufsize 100M -i video=\"{videoDev}\" -vf scale=640:-1 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -")
+                    previewProc = Process.Start(new ProcessStartInfo(ffmpeg, $"-f dshow -rtbufsize 100M -i video=\"{videoDev}\" -vf scale=640:-2 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -")
                     {
                         RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
                     });
+                    previewProc?.BeginErrorReadLine();
                 }
                 if (previewProc != null) ReadMjpegStream(previewProc.StandardOutput.BaseStream, onFrame);
             });
@@ -54,43 +60,63 @@ namespace SchoolServerApp
             {
                 StopPreview();
                 StopLive();
+                Thread.Sleep(450);
+
                 string ffmpeg = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ffmpeg.exe");
-                if (!File.Exists(ffmpeg)) return false;
+                if (!File.Exists(ffmpeg)) { LastError = "ملف ffmpeg.exe غير موجود"; return false; }
 
                 var (videoDev, audioDev) = DetectDevices(ffmpeg);
                 string pushUrl = $"http://{serverIp}:8090/push_stream?reset=1";
                 string volFilter = $"-af \"volume={volumeGain.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}\"";
-                string res = highQuality ? "1280x720" : "854x480";
-                string bitrate = highQuality ? "3200k" : "1800k";
+                string scaleOut = highQuality ? "1280:-2" : "854:-2";
+                string bitrate = highQuality ? "3000k" : "1600k";
 
                 if (!audioOnly && !string.IsNullOrEmpty(videoDev))
                 {
-                    string audIn = !string.IsNullOrEmpty(audioDev) ? $"-f dshow -audio_buffer_size 20 -i audio=\"{audioDev}\"" : "";
-                    string audMap = !string.IsNullOrEmpty(audioDev) ? $"-map 1:a {volFilter} -c:a aac -b:a 160k -ar 44100" : "";
-                    string outPart = $"-map 0:v {audMap} -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v {bitrate} -maxrate {bitrate} -bufsize {bitrate} -g 15 -keyint_min 15 -muxdelay 0 -muxpreload 0 -f mpegts \"{pushUrl}\" -map 0:v -vf scale=640:-1 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -";
+                    string src = !string.IsNullOrEmpty(audioDev) ? $"video=\"{videoDev}\":audio=\"{audioDev}\"" : $"video=\"{videoDev}\"";
+                    string audOut = !string.IsNullOrEmpty(audioDev) ? $"-map 0:a {volFilter} -c:a aac -b:a 160k -ar 44100" : "";
+                    string outputs = $"-map 0:v {audOut} -vf scale={scaleOut} -r 25 -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -b:v {bitrate} -maxrate {bitrate} -bufsize {bitrate} -g 15 -keyint_min 15 -muxdelay 0 -muxpreload 0 -f mpegts \"{pushUrl}\" -map 0:v -vf scale=640:-2 -r 18 -f image2pipe -vcodec mjpeg -q:v 4 -";
 
-                    string cmdHd = $"-fflags nobuffer -flags low_delay -f dshow -rtbufsize 150M -vcodec mjpeg -video_size {res} -framerate 30 -i video=\"{videoDev}\" {audIn} {outPart}";
-                    streamProc = Process.Start(new ProcessStartInfo(ffmpeg, cmdHd) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true });
-                    Thread.Sleep(1000);
-
-                    if (!IsStreaming)
+                    if (!TryLaunchStream(ffmpeg, $"-f dshow -rtbufsize 150M -video_size 1280x720 -i {src} {outputs}"))
                     {
-                        string cmdFallback = $"-fflags nobuffer -flags low_delay -f dshow -rtbufsize 150M -i video=\"{videoDev}\" {audIn} -vf scale={res.Replace("x", ":")} {outPart}";
-                        streamProc = Process.Start(new ProcessStartInfo(ffmpeg, cmdFallback) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true });
-                        Thread.Sleep(1000);
+                        if (!TryLaunchStream(ffmpeg, $"-f dshow -rtbufsize 150M -i {src} {outputs}"))
+                            return false;
                     }
-                    if (IsStreaming && streamProc != null) Task.Run(() => ReadMjpegStream(streamProc.StandardOutput.BaseStream, onPreviewFrame));
-                    return IsStreaming;
+
+                    if (streamProc != null) Task.Run(() => ReadMjpegStream(streamProc.StandardOutput.BaseStream, onPreviewFrame));
+                    return true;
                 }
                 else if (!string.IsNullOrEmpty(audioDev))
                 {
-                    string args = $"-fflags nobuffer -flags low_delay -f lavfi -i color=c=#0E3A40:s=160x120:r=5 -f dshow -audio_buffer_size 20 -i audio=\"{audioDev}\" {volFilter} -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 50k -g 5 -c:a aac -b:a 160k -ar 44100 -muxdelay 0 -muxpreload 0 -f mpegts \"{pushUrl}\"";
-                    streamProc = Process.Start(new ProcessStartInfo(ffmpeg, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true });
-                    Thread.Sleep(1000);
-                    return IsStreaming;
+                    string args = $"-f lavfi -i color=c=#0E3A40:s=160x120:r=5 -f dshow -audio_buffer_size 20 -i audio=\"{audioDev}\" {volFilter} -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v 50k -g 5 -c:a aac -b:a 160k -ar 44100 -muxdelay 0 -muxpreload 0 -f mpegts \"{pushUrl}\"";
+                    return TryLaunchStream(ffmpeg, args);
                 }
+
+                LastError = "لم يتم العثور على كاميرا أو مايكروفون";
                 return false;
             });
+        }
+
+        private static bool TryLaunchStream(string ffmpeg, string args)
+        {
+            var errLog = new StringBuilder();
+            var psi = new ProcessStartInfo(ffmpeg, args)
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true
+            };
+            streamProc = Process.Start(psi);
+            if (streamProc == null) return false;
+
+            streamProc.ErrorDataReceived += (s, e) => { if (e.Data != null && errLog.Length < 1000) errLog.AppendLine(e.Data); };
+            streamProc.BeginErrorReadLine();
+            Thread.Sleep(1500);
+
+            if (streamProc.HasExited)
+            {
+                LastError = errLog.ToString();
+                return false;
+            }
+            return true;
         }
 
         private static void ReadMjpegStream(Stream s, Action<Image> onFrame)
