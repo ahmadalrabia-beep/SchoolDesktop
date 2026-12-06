@@ -33,12 +33,12 @@ namespace SchoolServerApp
                 while (true)
                 {
                     var ctx = listener.GetContext();
-                    Task.Run(() => Handle(ctx));
+                    Task.Run(async () => await Handle(ctx));
                 }
             });
         }
 
-        private static void Handle(HttpListenerContext ctx)
+        private static async Task Handle(HttpListenerContext ctx)
         {
             try
             {
@@ -79,6 +79,7 @@ namespace SchoolServerApp
                     string fileExt = ctx.Request.QueryString["ext"] ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     string content = textVal;
+                    string audioPath = "";
 
                     if (mode == "media" && !string.IsNullOrEmpty(fileExt))
                     {
@@ -86,8 +87,13 @@ namespace SchoolServerApp
                         using (var fs = File.Create(Path.Combine(Store.UploadsDir, dest))) ctx.Request.InputStream.CopyTo(fs);
                         content = "uploads/" + dest;
                     }
-                    if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.sender = senderVal; r.updated_at = now; }
-                    else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.sender = senderVal; r.updated_at = now; }
+                    else if (mode == "text")
+                    {
+                        audioPath = await VoiceGenerator.CreateSpeechMp3Async(textVal, now);
+                    }
+
+                    if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = senderVal; r.updated_at = now; }
+                    else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = senderVal; r.updated_at = now; }
                     Store.Save();
                     SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
                 }
