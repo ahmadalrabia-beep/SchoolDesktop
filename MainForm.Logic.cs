@@ -11,31 +11,24 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private async Task ToggleLiveBroadcast(bool audioOnly)
+        private void OpenLiveStudio(bool startAsAudioOnly)
         {
-            if (WebcamStreamer.IsStreaming)
+            if (Store.Rooms.IsEmpty) { MessageBox.Show("يرجى إضافة شاشة واحدة على الأقل قبل بدء البث."); return; }
+
+            using var studio = new LiveStudioDialog(startAsAudioOnly, (isLive, audioOnly) =>
             {
-                WebcamStreamer.Stop();
-                btnCamLive.Text = "🎥  بث مباشر (كاميرا ومايك)"; btnCamLive.BackColor = Color.FromArgb(220, 38, 38);
-                btnMicLive.Text = "🎙  إذاعة صوتية (مايك فقط)"; btnMicLive.BackColor = Color.FromArgb(217, 119, 6);
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                ApplyToTarget("idle", "", "", 0, "غرفة التحكم", now);
-                return;
-            }
-
-            if (Store.Rooms.IsEmpty) { MessageBox.Show("لا توجد شاشات مضافة للبث إليها."); return; }
-            btnCamLive.Enabled = false; btnMicLive.Enabled = false;
-            bool ok = await WebcamStreamer.StartAsync(Store.LocalIP, audioOnly);
-            btnCamLive.Enabled = true; btnMicLive.Enabled = true;
-
-            if (!ok) { MessageBox.Show("تعذر تشغيل الكاميرا أو المايكروفون! تأكد من توصيلهما."); return; }
-
-            if (audioOnly) { btnMicLive.Text = "⏹  إيقاف الإذاعة الصوتية"; btnMicLive.BackColor = Color.Black; }
-            else { btnCamLive.Text = "⏹  إيقاف البث المباشر"; btnCamLive.BackColor = Color.Black; }
-
-            long ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            string streamUrl = $"http://{Store.LocalIP}:8090/live_stream";
-            ApplyToTarget("live", streamUrl, "", 0, audioOnly ? "إذاعة حية (غرفة التحكم)" : "بث مباشر (غرفة التحكم)", ts);
+                if (isLive)
+                {
+                    string streamUrl = $"http://{Store.LocalIP}:8090/live_stream";
+                    ApplyToTarget("live", streamUrl, "", 0, audioOnly ? "إذاعة حية (غرفة التحكم)" : "بث مباشر (غرفة التحكم)", now);
+                }
+                else
+                {
+                    ApplyToTarget("idle", "", "", 0, "غرفة التحكم", now);
+                }
+            });
+            studio.ShowDialog();
         }
 
         private void ApplyToTarget(string mode, string content, string audio, int dur, string sender, long now)
@@ -90,6 +83,14 @@ namespace SchoolServerApp
         private async void SendCommand()
         {
             if (Store.Rooms.IsEmpty) return;
+
+            // إيقاف الكاميرا والمايكروفون تلقائياً عند إرسال أمر إنهاء العرض أو أي محتوى آخر
+            if (WebcamStreamer.IsStreaming)
+            {
+                WebcamStreamer.StopPreview();
+                WebcamStreamer.StopLive();
+            }
+
             string mode = cmbMode.SelectedIndex switch { 0 => "live", 1 => "media", 2 => "text", _ => "idle" };
             string content = ""; string audioPath = "";
             int dur = (mode == "text" || mode == "media") ? GetDurationSeconds() : 0;
