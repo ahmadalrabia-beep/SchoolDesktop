@@ -73,8 +73,8 @@ namespace SchoolServerApp
                 File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true);
                 content = "uploads/" + dest;
             }
-            if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.updated_at = now; }
-            else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-')[0].Trim()), out var r)) { r.mode = mode; r.content = content; r.updated_at = now; }
+            if (cmbTarget.SelectedIndex == 0) foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.sender = "غرفة التحكم"; r.updated_at = now; }
+            else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-')[0].Trim()), out var r)) { r.mode = mode; r.content = content; r.sender = "غرفة التحكم"; r.updated_at = now; }
             Store.Save(); RefreshList();
             MessageBox.Show("تم إرسال الأمر وتحديث الشاشات بنجاح!", "نظام البث المدرسي", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -105,6 +105,7 @@ namespace SchoolServerApp
                 lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
                 lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل");
                 lvi.SubItems.Add(r.mode);
+                lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
                 lvi.ForeColor = on ? Color.FromArgb(22, 163, 74) : Color.FromArgb(100, 116, 139);
                 lvRooms.Items.Add(lvi);
             }
