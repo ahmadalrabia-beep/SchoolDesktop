@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v3.3";
+        private const string AppVersion = "v4.0";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode;
@@ -19,8 +19,8 @@ namespace SchoolServerApp
         public MainForm()
         {
             Text = $"نظام البث والعرض المدرسي الذكي ({AppVersion})";
-            Size = new Size(1020, 710);
-            MinimumSize = new Size(880, 600);
+            Size = new Size(1060, 720);
+            MinimumSize = new Size(920, 620);
             StartPosition = FormStartPosition.CenterScreen;
             RightToLeft = RightToLeft.Yes;
             RightToLeftLayout = true;
@@ -28,8 +28,9 @@ namespace SchoolServerApp
             BackColor = Color.FromArgb(243, 246, 250);
             if (File.Exists("app.ico")) Icon = new Icon("app.ico");
 
-            var topBar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 68, ColumnCount = 2, BackColor = Color.FromArgb(15, 23, 42), Padding = new Padding(18, 8, 18, 8) };
+            var topBar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 68, ColumnCount = 3, BackColor = Color.FromArgb(15, 23, 42), Padding = new Padding(18, 8, 18, 8) };
             topBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             topBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
             var titleStack = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
@@ -37,10 +38,14 @@ namespace SchoolServerApp
             lblStats = new Label { Text = "السيرفر: http://" + Store.LocalIP, AutoSize = true, ForeColor = Color.FromArgb(56, 189, 248), Font = new Font("Segoe UI", 9.5f) };
             titleStack.Controls.Add(lblStats);
 
+            var btnUsers = UIHelper.MakeBtn("👥 إدارة المستخدمين", Color.FromArgb(14, 165, 233), Point.Empty, new Size(175, 38));
+            btnUsers.Margin = new Padding(8, 6, 0, 0);
+            btnUsers.Click += (s, e) => { using var dlg = new UsersDialog(); dlg.ShowDialog(); };
+
             var btnOpenAdd = UIHelper.MakeBtn("+ إضافة شاشة جديدة", Color.FromArgb(16, 185, 129), Point.Empty, new Size(185, 38));
             btnOpenAdd.Margin = new Padding(0, 6, 0, 0);
             btnOpenAdd.Click += (s, e) => { using var dlg = new AddScreenDialog(Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1); if (dlg.ShowDialog() == DialogResult.OK) RefreshList(); };
-            topBar.Controls.Add(titleStack, 0, 0); topBar.Controls.Add(btnOpenAdd, 1, 0);
+            topBar.Controls.Add(titleStack, 0, 0); topBar.Controls.Add(btnUsers, 1, 0); topBar.Controls.Add(btnOpenAdd, 2, 0);
 
             var mainBox = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new Padding(18, 14, 18, 14) };
             mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 165f));
@@ -90,7 +95,7 @@ namespace SchoolServerApp
 
             var cardList = new ModernCard { Dock = DockStyle.Fill };
             lvRooms = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, CheckBoxes = true, GridLines = true, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 10f), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true };
-            lvRooms.Columns.Add("تحديد / رقم", 115); lvRooms.Columns.Add("اسم الفصل / الشاشة", 280); lvRooms.Columns.Add("عنوان IP", 180); lvRooms.Columns.Add("حالة الاتصال", 160); lvRooms.Columns.Add("الوضع الحالي", 200);
+            lvRooms.Columns.Add("الرقم", 80); lvRooms.Columns.Add("اسم الفصل / الشاشة", 230); lvRooms.Columns.Add("عنوان IP", 150); lvRooms.Columns.Add("حالة الاتصال", 140); lvRooms.Columns.Add("الوضع الحالي", 150); lvRooms.Columns.Add("آخر مرسل", 190);
             cardList.Controls.Add(lvRooms); mainBox.Controls.Add(cardList, 0, 1);
 
             var bottomBar = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, Padding = new Padding(0, 6, 0, 0) };
