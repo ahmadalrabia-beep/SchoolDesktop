@@ -17,6 +17,7 @@ namespace SchoolServerApp
         public string mode { get; set; } = "idle";
         public string content { get; set; } = "";
         public string audio { get; set; } = "";
+        public int duration { get; set; } = 0;
         public string sender { get; set; } = "غرفة التحكم";
         public long last_seen { get; set; }
         public long updated_at { get; set; }
