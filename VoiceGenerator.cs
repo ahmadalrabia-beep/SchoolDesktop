@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -79,7 +78,7 @@ namespace SchoolServerApp
                         int audioOffset = headerLen + 2;
                         if (res.Count > audioOffset) await fs.WriteAsync(buf, audioOffset, res.Count - audioOffset, cts.Token);
                     }
-                    else if (res.MessageType == WebSocketState.Text)
+                    else if (res.MessageType == WebSocketMessageType.Text)
                     {
                         string msg = Encoding.UTF8.GetString(buf, 0, res.Count);
                         if (msg.Contains("Path:turn.end")) break;
