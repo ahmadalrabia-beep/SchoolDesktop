@@ -22,21 +22,20 @@ namespace SchoolServerApp
             if (string.IsNullOrWhiteSpace(text)) return "";
             string cleanText = text.Trim();
 
-            // الخيار 2: الصوت المحلي مباشرة بدون إنترنت
-            if (voiceOption == 2)
+            // الخيار 1: الصوت المحلي الاحتياطي مباشرة بدون إنترنت
+            if (voiceOption == 1)
             {
                 return await CreateOfflineWindowsWavAsync(cleanText, timestamp);
             }
 
-            // الخيار 0 (سرعة طبيعية) أو الخيار 1 (نبرة هادئة متأنية) مع التحويل التلقائي للمحلي عند انقطاع الإنترنت
-            string speed = (voiceOption == 1) ? "0.75" : "1.0";
-            string cloudMp3 = await CreateCloudMp3Async(cleanText, timestamp, speed);
+            // الخيار 0: الصوت القياسي الجميل (مع التحويل التلقائي للصوت المحلي عند انقطاع الإنترنت)
+            string cloudMp3 = await CreateCloudMp3Async(cleanText, timestamp);
             if (!string.IsNullOrEmpty(cloudMp3)) return cloudMp3;
 
             return await CreateOfflineWindowsWavAsync(cleanText, timestamp);
         }
 
-        private static async Task<string> CreateCloudMp3Async(string text, long timestamp, string speed)
+        private static async Task<string> CreateCloudMp3Async(string text, long timestamp)
         {
             try
             {
@@ -44,7 +43,7 @@ namespace SchoolServerApp
                 string fullPath = Path.Combine(Store.UploadsDir, fileName);
                 var chunks = SplitText(text, 180);
                 string host = "translate.google." + "com";
-                string baseUrl = $"https://{host}/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&ttsspeed={speed}&q=";
+                string baseUrl = $"https://{host}/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&ttsspeed=1.0&q=";
 
                 using (var fs = File.Create(fullPath))
                 {
@@ -56,10 +55,7 @@ namespace SchoolServerApp
                 }
                 return new FileInfo(fullPath).Length > 200 ? "uploads/" + fileName : "";
             }
-            catch
-            {
-                return "";
-            }
+            catch { return ""; }
         }
 
         private static Task<string> CreateOfflineWindowsWavAsync(string text, long timestamp)
