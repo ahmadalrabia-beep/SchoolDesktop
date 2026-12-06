@@ -57,6 +57,61 @@ namespace SchoolServerApp
                     ctx.Response.OutputStream.Write(resp, 0, resp.Length);
                     ctx.Response.Close();
                 }
+                else if (path.EndsWith("/api/login"))
+                {
+                    string u = Uri.UnescapeDataString(ctx.Request.QueryString["u"] ?? "").Trim();
+                    string p = Uri.UnescapeDataString(ctx.Request.QueryString["p"] ?? "").Trim();
+                    var user = Store.Users.FirstOrDefault(x => x.username.Equals(u, StringComparison.OrdinalIgnoreCase) && x.password == p);
+                    if (user == null)
+                    {
+                        ctx.Response.StatusCode = 401;
+                        ctx.Response.Close();
+                        return;
+                    }
+                    byte[] json = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(user));
+                    ctx.Response.ContentType = "application/json; charset=utf-8";
+                    ctx.Response.OutputStream.Write(json, 0, json.Length);
+                    ctx.Response.Close();
+                }
+                else if (path.EndsWith("/api/rooms"))
+                {
+                    var list = Store.Rooms.Values.OrderBy(r => r.id).ToList();
+                    byte[] json = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(list));
+                    ctx.Response.ContentType = "application/json; charset=utf-8";
+                    ctx.Response.OutputStream.Write(json, 0, json.Length);
+                    ctx.Response.Close();
+                }
+                else if (path.EndsWith("/api/command") && ctx.Request.HttpMethod == "POST")
+                {
+                    string target = ctx.Request.QueryString["target"] ?? "all";
+                    string mode = ctx.Request.QueryString["mode"] ?? "idle";
+                    string textVal = Uri.UnescapeDataString(ctx.Request.QueryString["text"] ?? "");
+                    string senderVal = Uri.UnescapeDataString(ctx.Request.QueryString["sender"] ?? "الإدارة");
+                    string fileExt = ctx.Request.QueryString["ext"] ?? "";
+                    long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    string content = textVal;
+
+                    if (mode == "media" && !string.IsNullOrEmpty(fileExt))
+                    {
+                        string dest = now + fileExt;
+                        string fpath = Path.Combine(Store.UploadsDir, dest);
+                        using (var fs = File.Create(fpath)) ctx.Request.InputStream.CopyTo(fs);
+                        content = "uploads/" + dest;
+                    }
+
+                    if (target == "all")
+                    {
+                        foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.sender = senderVal; r.updated_at = now; }
+                    }
+                    else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r))
+                    {
+                        r.mode = mode; r.content = content; r.sender = senderVal; r.updated_at = now;
+                    }
+                    Store.Save();
+                    byte[] ok = Encoding.UTF8.GetBytes("CMD_OK");
+                    ctx.Response.OutputStream.Write(ok, 0, ok.Length);
+                    ctx.Response.Close();
+                }
                 else if (path.EndsWith("/display.php"))
                 {
                     int cid = int.TryParse(ctx.Request.QueryString["class"], out int c) ? c : 1;
