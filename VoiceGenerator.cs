@@ -23,13 +23,13 @@ namespace SchoolServerApp
                 string fileName = $"voice_{timestamp}.mp3";
                 string fullPath = Path.Combine(Store.UploadsDir, fileName);
                 var chunks = SplitText(text.Trim(), 180);
+                string baseUrl = "https://" + "https://google.com";
 
                 using (var fs = File.Create(fullPath))
                 {
                     foreach (var chunk in chunks)
                     {
-                        string url = $"https://google.com{Uri.EscapeDataString(chunk)}";
-                        byte[] mp3Data = await http.GetByteArrayAsync(url);
+                        byte[] mp3Data = await http.GetByteArrayAsync(baseUrl + Uri.EscapeDataString(chunk));
                         await fs.WriteAsync(mp3Data, 0, mp3Data.Length);
                     }
                 }
