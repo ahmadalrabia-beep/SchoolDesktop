@@ -82,7 +82,13 @@ namespace SchoolServerApp
                     string content = textVal;
                     string audioPath = "";
 
-                    if (mode == "media" && !string.IsNullOrEmpty(fileExt))
+                    if (mode == "live")
+                    {
+                        var extracted = await MediaExtractor.PrepareLinkAsync(textVal, now);
+                        mode = extracted.mode;
+                        content = extracted.content;
+                    }
+                    else if (mode == "media" && !string.IsNullOrEmpty(fileExt))
                     {
                         string dest = now + fileExt;
                         using (var fs = File.Create(Path.Combine(Store.UploadsDir, dest))) ctx.Request.InputStream.CopyTo(fs);
