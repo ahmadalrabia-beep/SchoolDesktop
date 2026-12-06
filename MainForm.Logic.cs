@@ -20,7 +20,8 @@ namespace SchoolServerApp
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (isLive)
                 {
-                    string streamUrl = $"http://{Store.LocalIP}:8090/live_stream";
+string streamUrl = audioOnly ? $"http://{Store.LocalIP}:8090/live_stream#radio" : $"http://{Store.LocalIP}:8090/live_stream";
+
                     ApplyToTarget("live", streamUrl, "", 0, audioOnly ? "إذاعة حية (غرفة التحكم)" : "بث مباشر (غرفة التحكم)", now);
                 }
                 else
