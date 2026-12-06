@@ -25,7 +25,8 @@ namespace SchoolServerApp
 
             lblVoice = MakeLbl("نوع الصوت:"); grid.Controls.Add(lblVoice, 4, 1);
             cmbVoice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
-            cmbVoice.Items.AddRange(new object[] { "الصوت القياسي (طبيعي وواضح)", "الصوت الهادئ (نبرة متأنية)", "الصوت المحلي (بدون إنترنت)" });
+            cmbVoice.Items.AddRange(new object[] { "الصوت القياسي (طبيعي وواضح)", "الصوت المحلي (احتياطي بدون إنترنت)" });
+
             cmbVoice.SelectedIndex = 0; grid.Controls.Add(cmbVoice, 5, 1);
 
             lblDynamic = MakeLbl("رابط الفيديو / البث:"); grid.Controls.Add(lblDynamic, 0, 2);
