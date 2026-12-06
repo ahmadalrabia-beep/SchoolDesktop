@@ -77,6 +77,7 @@ namespace SchoolServerApp
                     string textVal = Uri.UnescapeDataString(ctx.Request.QueryString["text"] ?? "");
                     string senderVal = Uri.UnescapeDataString(ctx.Request.QueryString["sender"] ?? "الإدارة");
                     int voiceOpt = int.TryParse(ctx.Request.QueryString["voice"], out int v) ? v : 0;
+                    int dur = int.TryParse(ctx.Request.QueryString["duration"], out int d) ? d : 0;
                     string fileExt = ctx.Request.QueryString["ext"] ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     string content = textVal;
@@ -87,6 +88,7 @@ namespace SchoolServerApp
                         var extracted = await MediaExtractor.PrepareLinkAsync(textVal, now);
                         mode = extracted.mode;
                         content = extracted.content;
+                        dur = 0;
                     }
                     else if (mode == "media" && !string.IsNullOrEmpty(fileExt))
                     {
@@ -98,9 +100,10 @@ namespace SchoolServerApp
                     {
                         audioPath = await VoiceGenerator.CreateSpeechAsync(textVal, now, voiceOpt);
                     }
+                    else dur = 0;
 
-                    if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = senderVal; r.updated_at = now; }
-                    else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.sender = senderVal; r.updated_at = now; }
+                    if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
+                    else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
                     Store.Save();
                     SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
                 }
