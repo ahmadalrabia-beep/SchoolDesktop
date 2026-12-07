@@ -20,8 +20,7 @@ namespace SchoolServerApp
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 if (isLive)
                 {
-string streamUrl = audioOnly ? $"http://{Store.LocalIP}:8090/live_stream#radio" : $"http://{Store.LocalIP}:8090/live_stream";
-
+                    string streamUrl = audioOnly ? $"http://{Store.LocalIP}:8090/live_stream#radio" : $"http://{Store.LocalIP}:8090/live_stream";
                     ApplyToTarget("live", streamUrl, "", 0, audioOnly ? "إذاعة حية (غرفة التحكم)" : "بث مباشر (غرفة التحكم)", now);
                 }
                 else
@@ -85,7 +84,6 @@ string streamUrl = audioOnly ? $"http://{Store.LocalIP}:8090/live_stream#radio" 
         {
             if (Store.Rooms.IsEmpty) return;
 
-            // إيقاف الكاميرا والمايكروفون تلقائياً عند إرسال أمر إنهاء العرض أو أي محتوى آخر
             if (WebcamStreamer.IsStreaming)
             {
                 WebcamStreamer.StopPreview();
@@ -128,7 +126,8 @@ string streamUrl = audioOnly ? $"http://{Store.LocalIP}:8090/live_stream#radio" 
             {
                 bool on = (now - r.last_seen) < 35;
                 var lvi = new ListViewItem(r.id.ToString()) { Tag = r.id, Checked = checkedIds.Contains(r.id) };
-                lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(r.device_ip) ? "تلقائي" : r.device_ip);
+                string netInfo = string.IsNullOrEmpty(r.mac_address) ? r.device_ip : $"{r.device_ip} [{r.mac_address}]";
+                lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(netInfo) ? "تلقائي" : netInfo);
                 lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(r.mode); lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
                 lvi.ForeColor = on ? UIHelper.Emerald : Color.FromArgb(185, 28, 28);
                 lvRooms.Items.Add(lvi);
