@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -12,11 +10,8 @@ using System.Threading.Tasks;
 
 namespace SchoolServerApp
 {
-    public static class WebServer
+    public static partial class WebServer
     {
-        private static ConcurrentDictionary<Guid, HttpListenerResponse> clients = new();
-        private static byte[] initChunk = null;
-
         public static void Start()
         {
             Task.Run(() =>
@@ -46,22 +41,11 @@ namespace SchoolServerApp
                 string[] prefixes = { "http://*:8090/", "http://+:8090/", $"http://{Store.LocalIP}:8090/" };
                 foreach (var pref in prefixes)
                 {
-                    try
-                    {
-                        var l = new HttpListener();
-                        l.Prefixes.Add(pref);
-                        l.Start();
-                        listener = l;
-                        break;
-                    }
+                    try { var l = new HttpListener(); l.Prefixes.Add(pref); l.Start(); listener = l; break; }
                     catch { }
                 }
                 if (listener == null) return;
-                while (true)
-                {
-                    var ctx = listener.GetContext();
-                    _ = Task.Run(() => Handle(ctx));
-                }
+                while (true) { var ctx = listener.GetContext(); _ = Task.Run(() => Handle(ctx)); }
             });
         }
 
@@ -93,8 +77,7 @@ namespace SchoolServerApp
                 }
                 else if (path.EndsWith("/api/rooms"))
                 {
-                    var list = Store.Rooms.Values.OrderBy(r => r.id).ToList();
-                    SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(list)), "application/json; charset=utf-8");
+                    SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Store.Rooms.Values.OrderBy(r => r.id).ToList())), "application/json; charset=utf-8");
                 }
                 else if (path.EndsWith("/api/command") && ctx.Request.HttpMethod == "POST")
                 {
@@ -138,44 +121,9 @@ namespace SchoolServerApp
                     if (File.Exists(fpath)) SendBytes(ctx, await File.ReadAllBytesAsync(fpath), "application/octet-stream");
                     else ctx.Response.Close();
                 }
-                else if (path.EndsWith("/push_stream"))
-                {
-                    if (ctx.Request.QueryString["reset"] == "1") initChunk = null;
-                    var initBuf = new MemoryStream();
-                    byte[] buf = new byte[4096]; int read;
-                    while ((read = await ctx.Request.InputStream.ReadAsync(buf, 0, buf.Length)) > 0)
-                    {
-                        byte[] chunk = new byte[read]; Array.Copy(buf, chunk, read);
-                        if (initChunk == null)
-                        {
-                            initBuf.Write(chunk, 0, chunk.Length);
-                            if (initBuf.Length >= 16384) initChunk = initBuf.ToArray();
-                        }
-                        foreach (var kv in clients)
-                        {
-                            try { await kv.Value.OutputStream.WriteAsync(chunk, 0, chunk.Length); await kv.Value.OutputStream.FlushAsync(); }
-                            catch { clients.TryRemove(kv.Key, out _); try { kv.Value.Close(); } catch { } }
-                        }
-                    }
-                    if (initChunk == null && initBuf.Length > 0) initChunk = initBuf.ToArray();
-                    ctx.Response.Close();
-                }
-                else if (path.EndsWith("/live_stream"))
-                {
-                    ctx.Response.ContentType = "video/mp2t"; ctx.Response.SendChunked = true;
-                    if (initChunk != null) { await ctx.Response.OutputStream.WriteAsync(initChunk, 0, initChunk.Length); await ctx.Response.OutputStream.FlushAsync(); }
-                    clients[Guid.NewGuid()] = ctx.Response;
-                }
-                else ctx.Response.Close();
+                else await HandleStream(ctx, path);
             }
             catch { try { ctx.Response.Close(); } catch { } }
         }
-
-        private static void SendBytes(HttpListenerContext ctx, byte[] data, string mime)
-        {
-            ctx.Response.KeepAlive = false;
-            ctx.Response.ContentType = mime;
-            ctx.Response.ContentLength64 = data.Length;
-            ctx.Response.OutputStream.Write(data, 0, data.Length);
-            ctx.Response.Close();
-        }
+    }
+}
