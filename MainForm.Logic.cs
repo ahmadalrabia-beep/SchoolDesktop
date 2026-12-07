@@ -90,7 +90,9 @@ namespace SchoolServerApp
                 WebcamStreamer.StopLive();
             }
 
-            string mode = cmbMode.SelectedIndex switch { 0 => "live", 1 => "media", 2 => "text", _ => "idle" };
+            string modeAr = r.mode switch { "text" => "📢 إعلان نصي وصوتي", "media" => "🖼 عرض صورة / ملف", "live" => "📺 بث مباشر / فيديو", _ => "🕒 وضع الساعة (انتظار)" };
+lvi.SubItems.Add(modeAr);
+
             string content = ""; string audioPath = "";
             int dur = (mode == "text" || mode == "media") ? GetDurationSeconds() : 0;
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
