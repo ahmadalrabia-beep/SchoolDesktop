@@ -8,6 +8,10 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
 
 namespace SchoolServerApp
 {
@@ -20,7 +24,7 @@ namespace SchoolServerApp
         {
             Task.Run(() =>
             {
-                try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer UDP 8895\" dir=in action=allow protocol=UDP localport=8895") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
+                try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer UDP 8895\" dir=in action=allow protocol=UDP localport=8895 profile=any") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
                 try
                 {
                     using var udp = new UdpClient(8895);
@@ -40,32 +44,25 @@ namespace SchoolServerApp
 
             Task.Run(() =>
             {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("netsh", "http add urlacl url=http://+:8090/ sddl=D:(A;;GX;;;WD)") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(1500);
-                    Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer 8090\" dir=in action=allow protocol=TCP localport=8090") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(1500);
-                }
-                catch { }
+                try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer 8090\" dir=in action=allow protocol=TCP localport=8090 profile=any") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
 
-                var listener = new HttpListener();
-                listener.Prefixes.Add("http://+:8090/");
-                listener.Start();
-                while (true)
-                {
-                    var ctx = listener.GetContext();
-                    Task.Run(async () => await Handle(ctx));
-                }
+                var builder = WebApplication.CreateBuilder();
+                builder.WebHost.UseKestrel(options => options.ListenAnyIP(8090));
+                var app = builder.Build();
+
+                app.Run(async ctx => await Handle(ctx));
+                app.Run();
             });
         }
 
-        private static async Task Handle(HttpListenerContext ctx)
+        private static async Task Handle(HttpContext ctx)
         {
             try
             {
-                string path = ctx.Request.Url.AbsolutePath.ToLower();
+                string path = ctx.Request.Path.Value?.ToLower() ?? "";
                 if (path.EndsWith("/hello"))
                 {
-                    string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
+                    string cip = ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     var room = Store.Rooms.Values.FirstOrDefault(r => r.device_ip == cip);
                     if (room == null && !string.IsNullOrEmpty(cip) && cip != "127.0.0.1")
@@ -74,30 +71,33 @@ namespace SchoolServerApp
                         room = new Room { id = nextId, name = $"شاشة جديدة ({nextId})", device_ip = cip, last_seen = now, updated_at = now };
                         Store.Rooms[nextId] = room; Store.Save();
                     }
-                    SendBytes(ctx, Encoding.UTF8.GetBytes("SCHOOL_SERVER_OK|" + (room?.id ?? 1) + "|" + (room?.name ?? "فصل")), "text/plain; charset=utf-8");
+                    ctx.Response.ContentType = "text/plain; charset=utf-8";
+                    await ctx.Response.WriteAsync("SCHOOL_SERVER_OK|" + (room?.id ?? 1) + "|" + (room?.name ?? "فصل"));
                 }
                 else if (path.EndsWith("/api/login"))
                 {
-                    string u = Uri.UnescapeDataString(ctx.Request.QueryString["u"] ?? "").Trim();
-                    string p = Uri.UnescapeDataString(ctx.Request.QueryString["p"] ?? "").Trim();
+                    string u = ctx.Request.Query["u"].ToString().Trim();
+                    string p = ctx.Request.Query["p"].ToString().Trim();
                     var user = Store.Users.FirstOrDefault(x => x.username.Equals(u, StringComparison.OrdinalIgnoreCase) && x.password == p);
-                    if (user == null) { ctx.Response.StatusCode = 401; ctx.Response.Close(); return; }
-                    SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(user)), "application/json; charset=utf-8");
+                    if (user == null) { ctx.Response.StatusCode = 401; return; }
+                    ctx.Response.ContentType = "application/json; charset=utf-8";
+                    await ctx.Response.WriteAsync(JsonSerializer.Serialize(user));
                 }
                 else if (path.EndsWith("/api/rooms"))
                 {
                     var list = Store.Rooms.Values.OrderBy(r => r.id).ToList();
-                    SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(list)), "application/json; charset=utf-8");
+                    ctx.Response.ContentType = "application/json; charset=utf-8";
+                    await ctx.Response.WriteAsync(JsonSerializer.Serialize(list));
                 }
-                else if (path.EndsWith("/api/command") && ctx.Request.HttpMethod == "POST")
+                else if (path.EndsWith("/api/command") && ctx.Request.Method == "POST")
                 {
-                    string target = ctx.Request.QueryString["target"] ?? "all";
-                    string mode = ctx.Request.QueryString["mode"] ?? "idle";
-                    string textVal = Uri.UnescapeDataString(ctx.Request.QueryString["text"] ?? "");
-                    string senderVal = Uri.UnescapeDataString(ctx.Request.QueryString["sender"] ?? "الإدارة");
-                    int voiceOpt = int.TryParse(ctx.Request.QueryString["voice"], out int v) ? v : 0;
-                    int dur = int.TryParse(ctx.Request.QueryString["duration"], out int d) ? d : 0;
-                    string fileExt = ctx.Request.QueryString["ext"] ?? "";
+                    string target = ctx.Request.Query["target"].FirstOrDefault() ?? "all";
+                    string mode = ctx.Request.Query["mode"].FirstOrDefault() ?? "idle";
+                    string textVal = ctx.Request.Query["text"].ToString();
+                    string senderVal = ctx.Request.Query["sender"].FirstOrDefault() ?? "الإدارة";
+                    int voiceOpt = int.TryParse(ctx.Request.Query["voice"], out int v) ? v : 0;
+                    int dur = int.TryParse(ctx.Request.Query["duration"], out int d) ? d : 0;
+                    string fileExt = ctx.Request.Query["ext"].ToString();
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     string content = textVal; string audioPath = "";
 
@@ -105,7 +105,7 @@ namespace SchoolServerApp
                     else if (mode == "media" && !string.IsNullOrEmpty(fileExt))
                     {
                         string dest = now + fileExt;
-                        using (var fs = File.Create(Path.Combine(Store.UploadsDir, dest))) ctx.Request.InputStream.CopyTo(fs);
+                        using (var fs = File.Create(Path.Combine(Store.UploadsDir, dest))) await ctx.Request.Body.CopyToAsync(fs);
                         content = "uploads/" + dest;
                     }
                     else if (mode == "text") audioPath = await VoiceGenerator.CreateSpeechAsync(textVal, now, voiceOpt);
@@ -113,30 +113,32 @@ namespace SchoolServerApp
 
                     if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
                     else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
-                    Store.Save(); SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
+                    Store.Save();
+                    await ctx.Response.WriteAsync("CMD_OK");
                 }
                 else if (path.EndsWith("/display.php"))
                 {
-                    int cid = int.TryParse(ctx.Request.QueryString["class"], out int c) ? c : 1;
-                    string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
+                    int cid = int.TryParse(ctx.Request.Query["class"], out int c) ? c : 1;
+                    string cip = ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                    if (!Store.Rooms.TryGetValue(cid, out var room)) { ctx.Response.StatusCode = 404; ctx.Response.Close(); return; }
+                    if (!Store.Rooms.TryGetValue(cid, out var room)) { ctx.Response.StatusCode = 404; return; }
                     room.last_seen = now;
                     if (!string.IsNullOrEmpty(cip) && cip != "127.0.0.1") room.device_ip = cip;
-                    SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(room)), "application/json; charset=utf-8");
+                    ctx.Response.ContentType = "application/json; charset=utf-8";
+                    await ctx.Response.WriteAsync(JsonSerializer.Serialize(room));
                 }
                 else if (path.Contains("/uploads/"))
                 {
                     string fpath = Path.Combine(Store.UploadsDir, Path.GetFileName(path));
-                    if (File.Exists(fpath)) SendBytes(ctx, File.ReadAllBytes(fpath), "application/octet-stream");
-                    else ctx.Response.Close();
+                    if (File.Exists(fpath)) await ctx.Response.SendFileAsync(fpath);
+                    else ctx.Response.StatusCode = 404;
                 }
                 else if (path.EndsWith("/push_stream"))
                 {
-                    if (ctx.Request.QueryString["reset"] == "1") initChunk = null;
+                    if (ctx.Request.Query["reset"] == "1") initChunk = null;
                     var initBuf = new MemoryStream();
                     byte[] buf = new byte[32768]; int read;
-                    while ((read = ctx.Request.InputStream.Read(buf, 0, buf.Length)) > 0)
+                    while ((read = await ctx.Request.Body.ReadAsync(buf, 0, buf.Length)) > 0)
                     {
                         byte[] chunk = new byte[read]; Array.Copy(buf, chunk, read);
                         if (initChunk == null)
@@ -147,23 +149,16 @@ namespace SchoolServerApp
                         lock (clients) { for (int i = clients.Count - 1; i >= 0; i--) { try { clients[i].Write(chunk, 0, chunk.Length); clients[i].Flush(); } catch { clients.RemoveAt(i); } } }
                     }
                     if (initChunk == null && initBuf.Length > 0) initChunk = initBuf.ToArray();
-                    ctx.Response.Close();
                 }
                 else if (path.EndsWith("/live_stream"))
                 {
-                    ctx.Response.ContentType = "video/mp2t"; ctx.Response.SendChunked = true;
-                    if (initChunk != null) { ctx.Response.OutputStream.Write(initChunk, 0, initChunk.Length); ctx.Response.OutputStream.Flush(); }
-                    lock (clients) clients.Add(ctx.Response.OutputStream);
+                    ctx.Response.ContentType = "video/mp2t";
+                    if (initChunk != null) { await ctx.Response.Body.WriteAsync(initChunk, 0, initChunk.Length); await ctx.Response.Body.FlushAsync(); }
+                    lock (clients) clients.Add(ctx.Response.Body);
+                    await Task.Delay(-1, ctx.RequestAborted);
                 }
-                else ctx.Response.Close();
             }
-            catch { try { ctx.Response.Close(); } catch { } }
-        }
-
-        private static void SendBytes(HttpListenerContext ctx, byte[] data, string mime)
-        {
-            ctx.Response.ContentType = mime; ctx.Response.ContentLength64 = data.Length;
-            ctx.Response.OutputStream.Write(data, 0, data.Length); ctx.Response.Close();
+            catch { }
         }
     }
 }
