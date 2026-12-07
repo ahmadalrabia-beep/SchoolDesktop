@@ -137,9 +137,10 @@ namespace SchoolServerApp
                 string modeAr = r.mode switch
                 {
                     "emergency" => "🚨 تنبيه طوارئ عاجل",
+                    "error" => "⚠ تعذر تشغيل الرابط (عاد للساعة)",
                     "text" => "📢 إعلان نصي وصوتي",
                     "media" => "🖼 عرض صورة / ملف",
-                    "live" => (r.content.Contains("youtube.com") || r.content.Contains("youtu.be")) ? "▶️ تشغيل عبر يوتيوب" : "📺 بث مباشر / نظيف",
+                    "live" => (r.content.Contains("youtube.com") || r.content.Contains("youtu.be")) ? "▶️ تم الفتح عبر يوتيوب" : "📺 بث نظيف (بدون إعلانات)",
                     _ => "🕒 وضع الساعة (انتظار)"
                 };
                 lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(netInfo) ? "تلقائي" : netInfo);
