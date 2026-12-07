@@ -40,12 +40,16 @@ namespace SchoolServerApp
 
             Task.Run(() =>
             {
-                try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer 8090\" dir=in action=allow protocol=TCP localport=8090") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
+                try
+                {
+                    Process.Start(new ProcessStartInfo("netsh", "http add urlacl url=http://+:8090/ sddl=D:(A;;GX;;;WD)") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(1500);
+                    Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer 8090\" dir=in action=allow protocol=TCP localport=8090") { CreateNoWindow = true, UseShellExecute = false })?.WaitForExit(1500);
+                }
+                catch { }
+
                 var listener = new HttpListener();
-                listener.Prefixes.Add("http://*:80/");
-                listener.Prefixes.Add("http://*:8090/");
-                try { listener.Start(); }
-                catch { listener = new HttpListener(); listener.Prefixes.Add("http://*:8090/"); listener.Start(); }
+                listener.Prefixes.Add("http://+:8090/");
+                listener.Start();
                 while (true)
                 {
                     var ctx = listener.GetContext();
