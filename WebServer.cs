@@ -42,9 +42,21 @@ namespace SchoolServerApp
             Task.Run(() =>
             {
                 try { Process.Start(new ProcessStartInfo("netsh", "advfirewall firewall add rule name=\"SchoolServer 8090\" dir=in action=allow protocol=TCP localport=8090 profile=any") { CreateNoWindow = true, UseShellExecute = false }); } catch { }
-                var listener = new HttpListener();
-                listener.Prefixes.Add("http://*:8090/");
-                listener.Start();
+                HttpListener listener = null;
+                string[] prefixes = { "http://*:8090/", "http://+:8090/", $"http://{Store.LocalIP}:8090/" };
+                foreach (var pref in prefixes)
+                {
+                    try
+                    {
+                        var l = new HttpListener();
+                        l.Prefixes.Add(pref);
+                        l.Start();
+                        listener = l;
+                        break;
+                    }
+                    catch { }
+                }
+                if (listener == null) return;
                 while (true)
                 {
                     var ctx = listener.GetContext();
@@ -167,5 +179,3 @@ namespace SchoolServerApp
             ctx.Response.OutputStream.Write(data, 0, data.Length);
             ctx.Response.Close();
         }
-    }
-}
