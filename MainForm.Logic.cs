@@ -98,11 +98,18 @@ namespace SchoolServerApp
             btnSend.Enabled = false; btnSend.Text = "⏳ جاري التجهيز...";
             try
             {
-                if (mode == "live") { var ex = await MediaExtractor.PrepareLinkAsync(txtLiveUrl.Text.Trim(), now); mode = ex.mode; content = ex.content; }
+                if (mode == "live")
+                {
+                    string rawUrl = txtLiveUrl.Text.Trim();
+                    if (string.IsNullOrEmpty(rawUrl)) return;
+                    var ex = await MediaExtractor.PrepareLinkAsync(rawUrl, now);
+                    mode = ex.mode; content = ex.content;
+                }
                 else if (mode == "text") { content = txtMsg.Text.Trim(); if (string.IsNullOrEmpty(content)) return; audioPath = await VoiceGenerator.CreateSpeechAsync(content, now, cmbVoice.SelectedIndex); }
                 else if (mode == "media" && File.Exists(selectedFile)) { string dest = now + Path.GetExtension(selectedFile); File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true); content = "uploads/" + dest; }
                 ApplyToTarget(mode, content, audioPath, dur, "غرفة التحكم", now);
                 if (mode == "text") txtMsg.Clear();
+                if (mode == "live") txtLiveUrl.Clear();
             }
             finally { btnSend.Enabled = true; btnSend.Text = "🚀 تنفيذ الإرسال الآن"; }
         }
@@ -127,7 +134,14 @@ namespace SchoolServerApp
                 bool on = (now - r.last_seen) < 35;
                 var lvi = new ListViewItem(r.id.ToString()) { Tag = r.id, Checked = checkedIds.Contains(r.id) };
                 string netInfo = string.IsNullOrEmpty(r.mac_address) ? r.device_ip : $"{r.device_ip} [{r.mac_address}]";
-                string modeAr = r.mode switch { "text" => "📢 إعلان نصي وصوتي", "media" => "🖼 عرض صورة / ملف", "live" => "📺 بث مباشر / فيديو", _ => "🕒 وضع الساعة (انتظار)" };
+                string modeAr = r.mode switch
+                {
+                    "emergency" => "🚨 تنبيه طوارئ عاجل",
+                    "text" => "📢 إعلان نصي وصوتي",
+                    "media" => "🖼 عرض صورة / ملف",
+                    "live" => (r.content.Contains("youtube.com") || r.content.Contains("youtu.be")) ? "▶️ تشغيل عبر يوتيوب" : "📺 بث مباشر / نظيف",
+                    _ => "🕒 وضع الساعة (انتظار)"
+                };
                 lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(netInfo) ? "تلقائي" : netInfo);
                 lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(modeAr); lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
                 lvi.ForeColor = on ? UIHelper.Emerald : Color.FromArgb(185, 28, 28);
