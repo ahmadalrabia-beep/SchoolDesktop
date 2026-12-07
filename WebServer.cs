@@ -57,15 +57,33 @@ namespace SchoolServerApp
                 if (path.EndsWith("/hello"))
                 {
                     string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
+                    string mac = Uri.UnescapeDataString(ctx.Request.QueryString["mac"] ?? "").Trim().ToUpper();
+                    string devName = Uri.UnescapeDataString(ctx.Request.QueryString["name"] ?? "").Trim();
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                    var room = Store.Rooms.Values.FirstOrDefault(r => r.device_ip == cip);
+
+                    Room room = null;
+                    if (!string.IsNullOrEmpty(mac))
+                        room = Store.Rooms.Values.FirstOrDefault(r => r.mac_address.Equals(mac, StringComparison.OrdinalIgnoreCase));
+                    if (room == null && !string.IsNullOrEmpty(cip))
+                        room = Store.Rooms.Values.FirstOrDefault(r => r.device_ip == cip);
+
                     if (room == null && !string.IsNullOrEmpty(cip) && cip != "127.0.0.1")
                     {
                         int nextId = Store.Rooms.Keys.DefaultIfEmpty(0).Max() + 1;
-                        room = new Room { id = nextId, name = $"شاشة جديدة ({nextId})", device_ip = cip, last_seen = now, updated_at = now };
-                        Store.Rooms[nextId] = room; Store.Save();
+                        string initialName = !string.IsNullOrWhiteSpace(devName) ? devName : $"جهاز ({nextId})";
+                        room = new Room { id = nextId, name = initialName, device_ip = cip, mac_address = mac, last_seen = now, updated_at = now };
+                        Store.Rooms[nextId] = room;
+                        Store.Save();
                     }
-                    SendBytes(ctx, Encoding.UTF8.GetBytes("SCHOOL_SERVER_OK|" + (room?.id ?? 1) + "|" + (room?.name ?? "فصل")), "text/plain; charset=utf-8");
+                    else if (room != null)
+                    {
+                        bool changed = false;
+                        if (!string.IsNullOrEmpty(mac) && room.mac_address != mac) { room.mac_address = mac; changed = true; }
+                        if (!string.IsNullOrEmpty(cip) && cip != "127.0.0.1" && room.device_ip != cip) { room.device_ip = cip; changed = true; }
+                        room.last_seen = now;
+                        if (changed) Store.Save();
+                    }
+                    SendBytes(ctx, Encoding.UTF8.GetBytes("SCHOOL_SERVER_OK|" + (room?.id ?? 1) + "|" + (room?.name ?? "جهاز")), "text/plain; charset=utf-8");
                 }
                 else if (path.EndsWith("/api/login"))
                 {
@@ -91,7 +109,18 @@ namespace SchoolServerApp
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                     string content = textVal; string audioPath = "";
 
-                    if (mode == "live") { var ex = await MediaExtractor.PrepareLinkAsync(textVal, now); mode = ex.mode; content = ex.content; dur = 0; }
+                    if (mode == "live")
+                    {
+                        SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
+                        _ = Task.Run(async () =>
+                        {
+                            var ex = await MediaExtractor.PrepareLinkAsync(textVal, now);
+                            if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = ex.mode; r.content = ex.content; r.audio = ""; r.duration = 0; r.sender = senderVal; r.updated_at = now; }
+                            else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = ex.mode; r.content = ex.content; r.audio = ""; r.duration = 0; r.sender = senderVal; r.updated_at = now; }
+                            Store.Save();
+                        });
+                        return;
+                    }
                     else if (mode == "media" && !string.IsNullOrEmpty(fileExt))
                     {
                         string dest = now + fileExt;
@@ -108,10 +137,19 @@ namespace SchoolServerApp
                 else if (path.EndsWith("/display.php"))
                 {
                     int cid = int.TryParse(ctx.Request.QueryString["class"], out int c) ? c : 1;
+                    string mac = Uri.UnescapeDataString(ctx.Request.QueryString["mac"] ?? "").Trim().ToUpper();
                     string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                    if (!Store.Rooms.TryGetValue(cid, out var room)) { ctx.Response.StatusCode = 404; ctx.Response.Close(); return; }
+
+                    Room room = null;
+                    if (!string.IsNullOrEmpty(mac))
+                        room = Store.Rooms.Values.FirstOrDefault(r => r.mac_address.Equals(mac, StringComparison.OrdinalIgnoreCase));
+                    if (room == null)
+                        Store.Rooms.TryGetValue(cid, out room);
+
+                    if (room == null) { ctx.Response.StatusCode = 404; ctx.Response.Close(); return; }
                     room.last_seen = now;
+                    if (!string.IsNullOrEmpty(mac)) room.mac_address = mac;
                     if (!string.IsNullOrEmpty(cip) && cip != "127.0.0.1") room.device_ip = cip;
                     SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(room)), "application/json; charset=utf-8");
                 }
