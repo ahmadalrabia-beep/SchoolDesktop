@@ -10,7 +10,7 @@ namespace SchoolServerApp
 {
     public static class VoiceGenerator
     {
-        private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(8) };
+        private static readonly HttpClient http = new() { Timeout = TimeSpan.FromMilliseconds(1800) };
 
         static VoiceGenerator()
         {
