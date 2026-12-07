@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v7.0";
+        private const string AppVersion = "v7.1";
         private ListView lvRooms;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
