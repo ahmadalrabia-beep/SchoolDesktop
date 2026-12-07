@@ -68,8 +68,8 @@ namespace SchoolServerApp
                 var (videoDev, audioDev) = DetectDevices(ffmpeg);
                 string pushUrl = $"http://{serverIp}:8090/push_stream?reset=1";
                 string volFilter = $"-af \"volume={volumeGain.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}\"";
-                string scaleOut = highQuality ? "1280:-2" : "854:-2";
-                string bitrate = highQuality ? "3000k" : "1600k";
+                string scaleOut = highQuality ? "854:-2" : "640:-2";
+                string bitrate = highQuality ? "900k" : "500k";
 
                 if (!audioOnly && !string.IsNullOrEmpty(videoDev))
                 {
