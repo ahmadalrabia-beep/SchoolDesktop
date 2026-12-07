@@ -90,9 +90,7 @@ namespace SchoolServerApp
                 WebcamStreamer.StopLive();
             }
 
-            string modeAr = r.mode switch { "text" => "📢 إعلان نصي وصوتي", "media" => "🖼 عرض صورة / ملف", "live" => "📺 بث مباشر / فيديو", _ => "🕒 وضع الساعة (انتظار)" };
-lvi.SubItems.Add(modeAr);
-
+            string mode = cmbMode.SelectedIndex switch { 0 => "live", 1 => "media", 2 => "text", _ => "idle" };
             string content = ""; string audioPath = "";
             int dur = (mode == "text" || mode == "media") ? GetDurationSeconds() : 0;
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -129,8 +127,9 @@ lvi.SubItems.Add(modeAr);
                 bool on = (now - r.last_seen) < 35;
                 var lvi = new ListViewItem(r.id.ToString()) { Tag = r.id, Checked = checkedIds.Contains(r.id) };
                 string netInfo = string.IsNullOrEmpty(r.mac_address) ? r.device_ip : $"{r.device_ip} [{r.mac_address}]";
+                string modeAr = r.mode switch { "text" => "📢 إعلان نصي وصوتي", "media" => "🖼 عرض صورة / ملف", "live" => "📺 بث مباشر / فيديو", _ => "🕒 وضع الساعة (انتظار)" };
                 lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(netInfo) ? "تلقائي" : netInfo);
-                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(r.mode); lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
+                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(modeAr); lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
                 lvi.ForeColor = on ? UIHelper.Emerald : Color.FromArgb(185, 28, 28);
                 lvRooms.Items.Add(lvi);
             }
