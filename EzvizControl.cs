@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -51,34 +50,51 @@ namespace SchoolServerApp
 
         private static async Task ProbeCameraAsync(string ip)
         {
-            // كاميرات EZVIZ / Hikvision تستجيب على المنفذ 8000 (SDK) أو 554 (RTSP)
             bool port8000 = await CheckPortAsync(ip, 8000, 450);
             bool port554 = !port8000 && await CheckPortAsync(ip, 554, 450);
             if (!port8000 && !port554) return;
 
-            string mac = GetMacFromIp(ip);
-            if (string.IsNullOrEmpty(mac)) mac = "CAM_" + ip;
-
-            // استبعاد أجهزة الكمبيوتر أو البوكسات إذا لم يكن الماك خاصاً بكاميرا (اختياري عبر فحص التجاوب)
+            string realMac = GetMacFromIp(ip);
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            bool isNew = !Store.Cameras.TryGetValue(mac, out var cam);
-            if (isNew)
+
+            // البحث أولاً بالماك أدرس الحقيقي، ثم بالـ IP المطابق لبيانات الإكسل
+            CameraDevice cam = null;
+            if (!string.IsNullOrEmpty(realMac))
+                Store.Cameras.TryGetValue(realMac, out cam);
+
+            if (cam == null)
             {
+                var preset = Store.Cameras.Values.FirstOrDefault(c => c.ip_address == ip);
+                if (preset != null)
+                {
+                    cam = preset;
+                    if (!string.IsNullOrEmpty(realMac) && cam.mac_address != realMac)
+                    {
+                        Store.Cameras.TryRemove(cam.mac_address, out _);
+                        cam.mac_address = realMac;
+                        Store.Cameras[realMac] = cam;
+                        Store.SaveCameras();
+                    }
+                }
+            }
+
+            if (cam == null)
+            {
+                string key = !string.IsNullOrEmpty(realMac) ? realMac : "CAM_" + ip;
                 cam = new CameraDevice
                 {
-                    mac_address = mac,
-                    name = $"كاميرا EZVIZ ({Store.Cameras.Count + 1})",
+                    mac_address = key,
+                    name = $"كاميرا مكتشفة ({ip})",
                     ip_address = ip
                 };
-                Store.Cameras[mac] = cam;
+                Store.Cameras[key] = cam;
+                Store.SaveCameras();
             }
 
             cam.ip_address = ip;
             cam.last_seen = now;
             cam.is_online = true;
-            cam.status_text = cam.auto_power_proj ? "🟢 متصلة (مرتبطة بأتمتة البروجكتر)" : "🟢 متصلة وجاهزة (RTSP/SDK)";
-
-            if (isNew) Store.SaveCameras();
+            cam.status_text = cam.auto_power_proj ? "🟢 متصلة (مرتبطة بأتمتة البروجكتر)" : "🟢 متصلة ونشطة (RTSP/SDK)";
         }
 
         private static async Task<bool> CheckPortAsync(string ip, int port, int timeoutMs)
