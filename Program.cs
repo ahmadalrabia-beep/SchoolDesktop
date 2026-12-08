@@ -8,8 +8,8 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v7.1";
-        private ListView lvRooms;
+        private const string AppVersion = "v7.3";
+        private ListView lvRooms, lvAdmins;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
         private Label lblFile, lblStats, lblDynamic, lblVoice, lblTotalCount, lblOnlineCount, lblOfflineCount;
@@ -23,7 +23,7 @@ namespace SchoolServerApp
         public MainForm()
         {
             Text = $"نظام البث المدرسي الذكي — ثانوية دار الحكمة ({AppVersion})";
-            Size = new Size(1160, 760); MinimumSize = new Size(980, 640); StartPosition = FormStartPosition.CenterScreen;
+            Size = new Size(1180, 780); MinimumSize = new Size(980, 660); StartPosition = FormStartPosition.CenterScreen;
             RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; Font = new Font("Segoe UI", 10f); BackColor = UIHelper.SlateBg;
             if (File.Exists("app.ico")) Icon = new Icon("app.ico");
 
@@ -68,10 +68,10 @@ namespace SchoolServerApp
             lblStats = new Label { Text = $"السيرفر نشط: http://{Store.LocalIP}:8090", Dock = DockStyle.Fill, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
             topBar.Controls.Add(lblStats);
 
-            var mainBox = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new Padding(18, 14, 18, 14) };
-            mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 88f)); mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 185f)); mainBox.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            var mainBox = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, Padding = new Padding(18, 12, 18, 12) };
+            mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 82f)); mainBox.RowStyles.Add(new RowStyle(SizeType.Absolute, 175f)); mainBox.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            var statsRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 10) };
+            var statsRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 8) };
             for (int i = 0; i < 3; i++) statsRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3f));
             statsRow.Controls.Add(UIHelper.MakeStatCard("إجمالي الشاشات المضافة", "🖥", out lblTotalCount, UIHelper.DarkTeal), 0, 0);
             statsRow.Controls.Add(UIHelper.MakeStatCard("الشاشات المتصلة الآن", "✅", out lblOnlineCount, UIHelper.Emerald), 1, 0);
