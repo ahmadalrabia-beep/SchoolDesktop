@@ -149,6 +149,21 @@ namespace SchoolServerApp
                 lvRooms.Items.Add(lvi);
             }
             lvRooms.EndUpdate();
+
+            lvAdmins.BeginUpdate(); lvAdmins.Items.Clear();
+            foreach (var a in Store.ActiveAdmins.Values.OrderByDescending(x => x.last_seen))
+            {
+                bool active = (now - a.last_seen) < 20;
+                var item = new ListViewItem(a.user_title);
+                item.SubItems.Add(a.device_type);
+                item.SubItems.Add(a.device_name);
+                item.SubItems.Add(a.device_ip);
+                item.SubItems.Add(string.IsNullOrEmpty(a.mac_address) ? "غير متاح" : a.mac_address);
+                item.SubItems.Add(active ? "● متصل الآن" : "○ منقطع");
+                item.ForeColor = active ? UIHelper.Emerald : Color.FromArgb(185, 28, 28);
+                lvAdmins.Items.Add(item);
+            }
+            lvAdmins.EndUpdate();
         }
     }
 }
