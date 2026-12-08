@@ -9,6 +9,10 @@ namespace SchoolServerApp
             string prefix = Store.LocalIP.Contains('.') ? Store.LocalIP[..(Store.LocalIP.LastIndexOf('.') + 1)] : "10.5.50.";
             var items = new (string ipEnd, string code, string serial, string name)[]
             {
+                ("36", "", "DVR-ANALOG-36", "مسجل كاميرات الدور (DVR Analog)"),
+                ("60", "Tt11711t", "NVR-DAHUA-60", "مسجل الكاميرات الخارجية (Dahua NVR)"),
+                ("68", "Tt11711t", "NVR-HIK-68", "مسجل كاميرات هيكفيجين (1)"),
+                ("238", "Tt11711t", "NVR-HIK-238", "مسجل كاميرات هيكفيجين (2)"),
                 ("191", "FQCKHW", "G48046690", "L-203"),
                 ("234", "AUDMEN", "G48044960", "I-101"),
                 ("239", "TSKSME", "G48044962", "J-102"),
