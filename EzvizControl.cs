@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace SchoolServerApp
@@ -37,13 +39,18 @@ namespace SchoolServerApp
             }
             await Task.WhenAll(tasks);
 
+            // فحص القنوات التناظرية والرقمية المتصلة بأجهزة التسجيل (DVR / NVR)
+            var dvrs = Store.Cameras.Values.Where(c => c.is_online && c.name.Contains("مسجل")).ToList();
+            foreach (var dvr in dvrs)
+                await ScanRecorderChannelsAsync(dvr);
+
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             foreach (var c in Store.Cameras.Values)
             {
-                if ((now - c.last_seen) > 50)
+                if ((now - c.last_seen) > 55)
                 {
                     c.is_online = false;
-                    c.status_text = "🔴 غير متصلة بالشبكة";
+                    c.status_text = c.serial_number.StartsWith("CH-") ? "🔴 فقدان إشارة (Video Loss)" : "🔴 غير متصلة بالشبكة";
                 }
             }
         }
@@ -57,14 +64,13 @@ namespace SchoolServerApp
             string realMac = GetMacFromIp(ip);
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
-            // البحث أولاً بالماك أدرس الحقيقي، ثم بالـ IP المطابق لبيانات الإكسل
             CameraDevice cam = null;
             if (!string.IsNullOrEmpty(realMac))
                 Store.Cameras.TryGetValue(realMac, out cam);
 
             if (cam == null)
             {
-                var preset = Store.Cameras.Values.FirstOrDefault(c => c.ip_address == ip);
+                var preset = Store.Cameras.Values.FirstOrDefault(c => c.ip_address == ip && !c.serial_number.StartsWith("CH-"));
                 if (preset != null)
                 {
                     cam = preset;
@@ -84,7 +90,7 @@ namespace SchoolServerApp
                 cam = new CameraDevice
                 {
                     mac_address = key,
-                    name = $"كاميرا مكتشفة ({ip})",
+                    name = $"كاميرا / مسجل مكتشف ({ip})",
                     ip_address = ip
                 };
                 Store.Cameras[key] = cam;
@@ -95,6 +101,50 @@ namespace SchoolServerApp
             cam.last_seen = now;
             cam.is_online = true;
             cam.status_text = cam.auto_power_proj ? "🟢 متصلة (مرتبطة بأتمتة البروجكتر)" : "🟢 متصلة ونشطة (RTSP/SDK)";
+        }
+
+        private static async Task ScanRecorderChannelsAsync(CameraDevice dvr)
+        {
+            try
+            {
+                var handler = new HttpClientHandler { Credentials = new NetworkCredential("admin", dvr.password ?? "") };
+                using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(3) };
+                string xml = await http.GetStringAsync($"http://{dvr.ip_address}/ISAPI/System/Video/inputs/channels");
+                var matches = Regex.Matches(xml, @"<VideoInputChannel[^>]*>([\s\S]*?)</VideoInputChannel>");
+                long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+                foreach (Match m in matches)
+                {
+                    string block = m.Groups[1].Value;
+                    string id = Regex.Match(block, @"<id>(\d+)</id>").Groups[1].Value;
+                    string chName = Regex.Match(block, @"<name>([^<]+)</name>").Groups[1].Value.Trim();
+                    string enabled = Regex.Match(block, @"<enabled>([^<]+)</enabled>").Groups[1].Value.Trim();
+                    string resDesc = Regex.Match(block, @"<resDesc>([^<]+)</resDesc>").Groups[1].Value.Trim();
+
+                    if (string.IsNullOrEmpty(id) || enabled.Equals("false", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    string chKey = $"CH_{dvr.ip_address}_{id}";
+                    bool hasSignal = !resDesc.Contains("NO VIDEO", StringComparison.OrdinalIgnoreCase) && !resDesc.Contains("LOSS", StringComparison.OrdinalIgnoreCase);
+
+                    if (!Store.Cameras.TryGetValue(chKey, out var chCam))
+                    {
+                        chCam = new CameraDevice
+                        {
+                            mac_address = chKey,
+                            serial_number = $"CH-{id} ({dvr.ip_address})",
+                            name = string.IsNullOrEmpty(chName) ? $"{dvr.name} — قناة {id}" : $"{chName} (قناة {id} - {dvr.ip_address})",
+                            ip_address = dvr.ip_address,
+                            password = dvr.password
+                        };
+                        Store.Cameras[chKey] = chCam;
+                    }
+
+                    chCam.is_online = hasSignal;
+                    if (hasSignal) chCam.last_seen = now;
+                    chCam.status_text = hasSignal ? $"🟢 إشارة تناظرية سليمة (قناة {id})" : $"🔴 فقدان إشارة الفيديو (قناة {id})";
+                }
+            }
+            catch { }
         }
 
         private static async Task<bool> CheckPortAsync(string ip, int port, int timeoutMs)
