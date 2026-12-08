@@ -40,6 +40,7 @@ namespace SchoolServerApp
                         if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = ex.mode; r.content = ex.content; r.audio = ""; r.duration = 0; r.sender = senderVal; r.updated_at = now; }
                         else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = ex.mode; r.content = ex.content; r.audio = ""; r.duration = 0; r.sender = senderVal; r.updated_at = now; }
                         Store.Save();
+                        _ = EpsonControl.SwitchAllForAnnouncementAsync(0);
                     });
                     return;
                 }
@@ -54,7 +55,10 @@ namespace SchoolServerApp
 
                 if (target == "all") foreach (var r in Store.Rooms.Values) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
                 else if (int.TryParse(target, out int tid) && Store.Rooms.TryGetValue(tid, out var r)) { r.mode = mode; r.content = content; r.audio = audioPath; r.duration = dur; r.sender = senderVal; r.updated_at = now; }
-                Store.Save(); SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
+                Store.Save();
+
+                if (mode != "idle" && mode != "error") _ = EpsonControl.SwitchAllForAnnouncementAsync(dur);
+                SendBytes(ctx, Encoding.UTF8.GetBytes("CMD_OK"), "text/plain");
             }
             else if (path.EndsWith("/display.php"))
             {
