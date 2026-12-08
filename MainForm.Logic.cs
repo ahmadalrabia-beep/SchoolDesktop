@@ -38,6 +38,7 @@ namespace SchoolServerApp
             else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-').First().Trim()), out var r))
                 { r.mode = mode; r.content = content; r.audio = audio; r.duration = dur; r.sender = sender; r.updated_at = now; }
             Store.Save(); RefreshList();
+            if (mode != "idle" && mode != "error") _ = EpsonControl.SwitchAllForAnnouncementAsync(dur);
         }
 
         private void RenameSelected()
@@ -119,8 +120,9 @@ namespace SchoolServerApp
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var sorted = Store.Rooms.Values.OrderBy(r => r.id).ToList();
             int onlineCount = sorted.Count(r => (now - r.last_seen) < 35);
+            int activeProjs = Store.Projectors.Values.Count(p => p.power_state != "offline");
             lblTotalCount.Text = sorted.Count.ToString(); lblOnlineCount.Text = onlineCount.ToString(); lblOfflineCount.Text = (sorted.Count - onlineCount).ToString();
-            lblStats.Text = $"السيرفر المركزي نشط: http://{Store.LocalIP}:8090   |   ثانوية دار الحكمة بالقطيف";
+            lblStats.Text = $"السيرفر نشط: http://{Store.LocalIP}:8090   |   بروجكترات إبسون المتصلة: {activeProjs}   |   ثانوية دار الحكمة";
 
             int sel = cmbTarget.SelectedIndex;
             cmbTarget.Items.Clear(); cmbTarget.Items.Add("جميع الشاشات (" + sorted.Count + ")");
