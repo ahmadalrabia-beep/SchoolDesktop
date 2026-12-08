@@ -24,6 +24,17 @@ namespace SchoolServerApp
         public long updated_at { get; set; }
     }
 
+    public class AdminSession
+    {
+        public string key { get; set; } = "";
+        public string user_title { get; set; } = "";
+        public string device_type { get; set; } = "";
+        public string device_name { get; set; } = "";
+        public string device_ip { get; set; } = "";
+        public string mac_address { get; set; } = "";
+        public long last_seen { get; set; }
+    }
+
     public class AppUser
     {
         public string username { get; set; } = "";
@@ -51,6 +62,7 @@ namespace SchoolServerApp
         private static readonly string RoomsFile = Path.Combine(BaseDir, "rooms.json");
         private static readonly string UsersFile = Path.Combine(BaseDir, "users.json");
         public static ConcurrentDictionary<int, Room> Rooms { get; private set; } = new();
+        public static ConcurrentDictionary<string, AdminSession> ActiveAdmins { get; private set; } = new();
         public static List<AppUser> Users { get; private set; } = new();
         public static string LocalIP { get; private set; } = "127.0.0.1";
         private static readonly object lockObj = new();
