@@ -53,9 +53,10 @@ namespace SchoolServerApp
             try
             {
                 string path = ctx.Request.Url.AbsolutePath.ToLower();
+                string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
+
                 if (path.EndsWith("/hello"))
                 {
-                    string cip = ctx.Request.RemoteEndPoint?.Address.ToString() ?? "";
                     string mac = Uri.UnescapeDataString(ctx.Request.QueryString["mac"] ?? "").Trim().ToUpper();
                     string devName = Uri.UnescapeDataString(ctx.Request.QueryString["name"] ?? "").Trim();
                     long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -88,15 +89,36 @@ namespace SchoolServerApp
                     string p = Uri.UnescapeDataString(ctx.Request.QueryString["p"] ?? "").Trim();
                     var user = Store.Users.FirstOrDefault(x => x.username.Equals(u, StringComparison.OrdinalIgnoreCase) && x.password == p);
                     if (user == null) { ctx.Response.StatusCode = 401; ctx.Response.Close(); return; }
+                    TrackAdmin(ctx, cip, $"{user.full_name} ({user.role})");
                     SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(user)), "application/json; charset=utf-8");
                 }
                 else if (path.EndsWith("/api/rooms"))
                 {
+                    string who = Uri.UnescapeDataString(ctx.Request.QueryString["who"] ?? "").Trim();
+                    if (!string.IsNullOrEmpty(who)) TrackAdmin(ctx, cip, who);
                     SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Store.Rooms.Values.OrderBy(r => r.id).ToList())), "application/json; charset=utf-8");
                 }
                 else await HandleApi(ctx, path);
             }
             catch { try { ctx.Response.Close(); } catch { } }
+        }
+
+        private static void TrackAdmin(HttpListenerContext ctx, string cip, string userTitle)
+        {
+            string mac = Uri.UnescapeDataString(ctx.Request.QueryString["mac"] ?? "").Trim().ToUpper();
+            string dev = Uri.UnescapeDataString(ctx.Request.QueryString["dev"] ?? "").Trim();
+            string dtype = Uri.UnescapeDataString(ctx.Request.QueryString["type"] ?? "").Trim();
+            string key = !string.IsNullOrEmpty(mac) ? mac : $"{cip}_{userTitle}";
+            Store.ActiveAdmins[key] = new AdminSession
+            {
+                key = key,
+                user_title = userTitle,
+                device_type = string.IsNullOrEmpty(dtype) ? "جهاز إداري" : dtype,
+                device_name = string.IsNullOrEmpty(dev) ? "غير محدد" : dev,
+                device_ip = cip,
+                mac_address = mac,
+                last_seen = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            };
         }
     }
 }
