@@ -10,7 +10,8 @@ namespace SchoolServerApp
             string prefix = Store.LocalIP.Contains('.') ? Store.LocalIP[..(Store.LocalIP.LastIndexOf('.') + 1)] : "10.5.50.";
             var items = new (string ipEnd, string code, string serial, string name)[]
             {
-                ("36", "", "DVR-ANALOG-36", "مسجل كاميرات الدور (DVR Analog)"),
+                ("36", "", "DVR-ANALOG-36", "مسجل كاميرات الدور الأول (DVR Analog 1)"),
+                ("50", "", "DVR-ANALOG-50", "مسجل كاميرات الدور الثاني (DVR Analog 2)"),
                 ("60", "Tt11711t", "NVR-DAHUA-60", "مسجل الكاميرات الخارجية (Dahua NVR)"),
                 ("68", "Tt11711t", "NVR-HIK-68", "مسجل كاميرات هيكفيجين (1)"),
                 ("238", "Tt11711t", "NVR-HIK-238", "مسجل كاميرات هيكفيجين (2)"),
@@ -80,7 +81,6 @@ namespace SchoolServerApp
                 string fullIp = prefix + it.ipEnd;
                 string snKey = "SN_" + it.serial;
 
-                // الأولوية للنسخة التي تحمل الماك أدرس الحقيقي
                 var realCam = Store.Cameras.Values.FirstOrDefault(c =>
                     !c.mac_address.StartsWith("SN_") &&
                     (c.serial_number == it.serial || c.ip_address == fullIp));
@@ -92,7 +92,6 @@ namespace SchoolServerApp
                     realCam.ip_address = fullIp;
                     if (!string.IsNullOrEmpty(it.code)) realCam.password = it.code;
 
-                    // حذف النسخة الوهمية SN_ وأي تكرار آخر بنفس IP أو السيريال
                     foreach (var dup in Store.Cameras.Values.Where(c => c.mac_address != realCam.mac_address && (c.serial_number == it.serial || c.ip_address == fullIp)).ToList())
                         Store.Cameras.TryRemove(dup.mac_address, out _);
                 }
