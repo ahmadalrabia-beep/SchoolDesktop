@@ -8,7 +8,7 @@ namespace SchoolServerApp
 {
     public partial class MainForm : Form
     {
-        private const string AppVersion = "v8.0";
+        private const string AppVersion = "v8.1";
         private ListView lvRooms, lvAdmins;
         private TextBox txtLiveUrl, txtMsg;
         private ComboBox cmbTarget, cmbMode, cmbVoice;
@@ -29,8 +29,8 @@ namespace SchoolServerApp
 
             SetupTrayIcon();
 
-            var sideBar = new Panel { Dock = DockStyle.Left, Width = 240, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 14, 14, 14) };
-            var lblBrand = new Label { Text = "البث المدرسي الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 58, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
+            var sideBar = new Panel { Dock = DockStyle.Left, Width = 240, BackColor = UIHelper.DarkTeal, Padding = new Padding(14, 12, 14, 12) };
+            var lblBrand = new Label { Text = "البث المدرسي الذكي\nثانوية دار الحكمة", Dock = DockStyle.Top, Height = 55, ForeColor = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
 
             var btnEmergency = UIHelper.MakeSideBtn("🚨  تنبيه طوارئ عاجل", Color.FromArgb(185, 28, 28));
             btnEmergency.Click += async (s, e) =>
@@ -53,6 +53,8 @@ namespace SchoolServerApp
 
             var btnProjectors = UIHelper.MakeSideBtn("📽  بروجكترات إبسون (شبكي)", Color.FromArgb(2, 132, 199));
             btnProjectors.Click += (s, e) => { using var dlg = new ProjectorsDialog(); dlg.ShowDialog(); };
+            var btnCameras = UIHelper.MakeSideBtn("📹  كاميرات المدرسة (59)", Color.FromArgb(3, 105, 161));
+            btnCameras.Click += (s, e) => { using var dlg = new CamerasDialog(); dlg.ShowDialog(); };
             var btnSched = UIHelper.MakeSideBtn("⏰  جدولة المهام التلقائية", Color.FromArgb(15, 118, 110));
             btnSched.Click += (s, e) => { using var dlg = new SchedulesDialog(); dlg.ShowDialog(); };
             var btnAdd = UIHelper.MakeSideBtn("➕  إضافة شاشة جديدة", UIHelper.Emerald);
@@ -64,8 +66,8 @@ namespace SchoolServerApp
             var btnDel = UIHelper.MakeSideBtn("🗑  حذف وفك ارتباط", Color.FromArgb(127, 29, 29));
             btnDel.Click += (s, e) => DeleteChecked();
 
-            var lblVer = new Label { Text = $"الإصدار {AppVersion} | المنفذ 8090", Dock = DockStyle.Bottom, Height = 30, ForeColor = Color.LightGray, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleCenter };
-            sideBar.Controls.AddRange(new Control[] { lblVer, btnDel, btnEdit, btnUsers, btnAdd, btnSched, btnProjectors, btnMicLive, btnCamLive, btnEmergency, lblBrand });
+            var lblVer = new Label { Text = $"الإصدار {AppVersion} | المنفذ 8090", Dock = DockStyle.Bottom, Height = 28, ForeColor = Color.LightGray, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleCenter };
+            sideBar.Controls.AddRange(new Control[] { lblVer, btnDel, btnEdit, btnUsers, btnAdd, btnSched, btnCameras, btnProjectors, btnMicLive, btnCamLive, btnEmergency, lblBrand });
 
             var topBar = new Panel { Dock = DockStyle.Top, Height = 58, BackColor = Color.White, Padding = new Padding(20, 10, 20, 10) };
             lblStats = new Label { Text = $"السيرفر نشط: http://{Store.LocalIP}:8090", Dock = DockStyle.Fill, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 11f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
@@ -118,9 +120,11 @@ namespace SchoolServerApp
             Store.Init();
             TaskSchedulerEngine.Init();
             EpsonControl.StartBackgroundScanner();
+            EzvizControl.StartBackgroundScanner();
             WebServer.Start();
             ApplicationConfiguration.Initialize();
             Application.Run(new MainForm());
         }
     }
 }
+
