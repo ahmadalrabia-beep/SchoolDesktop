@@ -80,22 +80,23 @@ namespace SchoolServerApp
                 string fullIp = prefix + it.ipEnd;
                 string snKey = "SN_" + it.serial;
 
-                // البحث عن الكاميرا سواء بالماك أدرس الحقيقي أو السيريال أو نفس IP
-                var existing = Store.Cameras.Values.FirstOrDefault(c =>
-                    c.serial_number == it.serial || c.ip_address == fullIp || c.mac_address == snKey);
+                // الأولوية للنسخة التي تحمل الماك أدرس الحقيقي
+                var realCam = Store.Cameras.Values.FirstOrDefault(c =>
+                    !c.mac_address.StartsWith("SN_") &&
+                    (c.serial_number == it.serial || c.ip_address == fullIp));
 
-                if (existing != null)
+                if (realCam != null)
                 {
-                    existing.name = it.name;
-                    existing.serial_number = it.serial;
-                    existing.ip_address = fullIp;
-                    if (!string.IsNullOrEmpty(it.code)) existing.password = it.code;
+                    realCam.name = it.name;
+                    realCam.serial_number = it.serial;
+                    realCam.ip_address = fullIp;
+                    if (!string.IsNullOrEmpty(it.code)) realCam.password = it.code;
 
-                    // حذف أي نسخة مكررة تحمل SN_ إذا كانت الكاميرا الأصلية مسجلة بالماك أدرس الحقيقي
-                    if (existing.mac_address != snKey && Store.Cameras.ContainsKey(snKey))
-                        Store.Cameras.TryRemove(snKey, out _);
+                    // حذف النسخة الوهمية SN_ وأي تكرار آخر بنفس IP أو السيريال
+                    foreach (var dup in Store.Cameras.Values.Where(c => c.mac_address != realCam.mac_address && (c.serial_number == it.serial || c.ip_address == fullIp)).ToList())
+                        Store.Cameras.TryRemove(dup.mac_address, out _);
                 }
-                else
+                else if (!Store.Cameras.ContainsKey(snKey))
                 {
                     Store.Cameras[snKey] = new CameraDevice
                     {
