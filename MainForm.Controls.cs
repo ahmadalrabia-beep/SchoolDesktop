@@ -13,7 +13,7 @@ namespace SchoolServerApp
 
         private void BuildSendCard(TableLayoutPanel mainBox)
         {
-            var cardSend = new ModernCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 12) };
+            var cardSend = new ModernCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 10) };
             grid = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 6 };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120f));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38f));
@@ -96,10 +96,25 @@ namespace SchoolServerApp
 
         private void BuildRoomsList(TableLayoutPanel mainBox)
         {
-            var cardList = new ModernCard { Dock = DockStyle.Fill };
-            lvRooms = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, CheckBoxes = true, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 10f), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true };
-            lvRooms.Columns.Add("الرقم", 75); lvRooms.Columns.Add("اسم الفصل / الشاشة", 230); lvRooms.Columns.Add("عنوان الجهاز", 230); lvRooms.Columns.Add("حالة الاتصال", 145); lvRooms.Columns.Add("الوضع الحالي", 160); lvRooms.Columns.Add("آخر مرسل", 165);
-            cardList.Controls.Add(lvRooms); mainBox.Controls.Add(cardList, 0, 2);
+            var splitTables = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, Margin = new Padding(0) };
+            splitTables.RowStyles.Add(new RowStyle(SizeType.Percent, 58f));
+            splitTables.RowStyles.Add(new RowStyle(SizeType.Percent, 42f));
+
+            var cardRooms = new ModernCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 8), Padding = new Padding(12, 8, 12, 8) };
+            var lblRoomsHdr = new Label { Text = "🖥  شاشات الفصول الدراسية المرتبطة بالسيرفر:", Dock = DockStyle.Top, Height = 26, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
+            lvRooms = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, CheckBoxes = true, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 9.5f), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true };
+            lvRooms.Columns.Add("الرقم", 70); lvRooms.Columns.Add("اسم الفصل / الشاشة", 220); lvRooms.Columns.Add("عنوان الجهاز (IP / MAC)", 230); lvRooms.Columns.Add("حالة الاتصال", 135); lvRooms.Columns.Add("الوضع الحالي", 165); lvRooms.Columns.Add("آخر مرسل", 155);
+            cardRooms.Controls.Add(lvRooms); cardRooms.Controls.Add(lblRoomsHdr);
+            splitTables.Controls.Add(cardRooms, 0, 0);
+
+            var cardAdmins = new ModernCard { Dock = DockStyle.Fill, Padding = new Padding(12, 8, 12, 8) };
+            var lblAdminsHdr = new Label { Text = "📱💻  الأجهزة الإدارية المتصلة بالسيرفر الآن (الحاسبات المكتبية والجوالات):", Dock = DockStyle.Top, Height = 26, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
+            lvAdmins = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 9.5f), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true };
+            lvAdmins.Columns.Add("الموظف والصلاحية", 230); lvAdmins.Columns.Add("نوع الجهاز", 125); lvAdmins.Columns.Add("اسم الجهاز الفعلي", 185); lvAdmins.Columns.Add("عنوان IP", 130); lvAdmins.Columns.Add("الماك أدرس (MAC)", 165); lvAdmins.Columns.Add("حالة الاتصال اللحظي", 145);
+            cardAdmins.Controls.Add(lvAdmins); cardAdmins.Controls.Add(lblAdminsHdr);
+            splitTables.Controls.Add(cardAdmins, 0, 1);
+
+            mainBox.Controls.Add(splitTables, 0, 2);
         }
 
         private Label MakeLbl(string txt) => new Label { Text = txt, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
