@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace SchoolServerApp
 {
@@ -76,15 +77,35 @@ namespace SchoolServerApp
 
             foreach (var it in items)
             {
-                string key = "SN_" + it.serial;
-                Store.Cameras[key] = new CameraDevice
+                string fullIp = prefix + it.ipEnd;
+                string snKey = "SN_" + it.serial;
+
+                // البحث عن الكاميرا سواء بالماك أدرس الحقيقي أو السيريال أو نفس IP
+                var existing = Store.Cameras.Values.FirstOrDefault(c =>
+                    c.serial_number == it.serial || c.ip_address == fullIp || c.mac_address == snKey);
+
+                if (existing != null)
                 {
-                    mac_address = key,
-                    serial_number = it.serial,
-                    name = it.name,
-                    ip_address = prefix + it.ipEnd,
-                    password = it.code
-                };
+                    existing.name = it.name;
+                    existing.serial_number = it.serial;
+                    existing.ip_address = fullIp;
+                    if (!string.IsNullOrEmpty(it.code)) existing.password = it.code;
+
+                    // حذف أي نسخة مكررة تحمل SN_ إذا كانت الكاميرا الأصلية مسجلة بالماك أدرس الحقيقي
+                    if (existing.mac_address != snKey && Store.Cameras.ContainsKey(snKey))
+                        Store.Cameras.TryRemove(snKey, out _);
+                }
+                else
+                {
+                    Store.Cameras[snKey] = new CameraDevice
+                    {
+                        mac_address = snKey,
+                        serial_number = it.serial,
+                        name = it.name,
+                        ip_address = fullIp,
+                        password = it.code
+                    };
+                }
             }
         }
     }
