@@ -39,12 +39,13 @@ namespace SchoolServerApp
     public class CameraDevice
     {
         public string mac_address { get; set; } = "";
+        public string serial_number { get; set; } = "";
         public string name { get; set; } = "";
         public string ip_address { get; set; } = "";
         public string password { get; set; } = "";
         public string linked_proj_mac { get; set; } = "";
         public bool auto_power_proj { get; set; } = false;
-        public string status_text { get; set; } = "🔴 غير متصلة";
+        public string status_text { get; set; } = "⏳ بانتظار الفحص";
         public bool is_online { get; set; } = false;
         public long last_seen { get; set; }
     }
@@ -115,6 +116,11 @@ namespace SchoolServerApp
             {
                 try { var clist = JsonSerializer.Deserialize<List<CameraDevice>>(File.ReadAllText(CamerasFile)) ?? new(); foreach (var c in clist) Cameras[c.mac_address] = c; }
                 catch { Cameras = new(); }
+            }
+            if (Cameras.Count == 0)
+            {
+                EzvizPresets.LoadInitialCameras();
+                SaveCameras();
             }
             if (File.Exists(UsersFile))
             {
