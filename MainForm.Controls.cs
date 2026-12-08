@@ -110,7 +110,7 @@ namespace SchoolServerApp
             var cardAdmins = new ModernCard { Dock = DockStyle.Fill, Padding = new Padding(12, 8, 12, 8) };
             var lblAdminsHdr = new Label { Text = "📱💻  الأجهزة الإدارية المتصلة بالسيرفر الآن (الحاسبات المكتبية والجوالات):", Dock = DockStyle.Top, Height = 26, ForeColor = UIHelper.DarkTeal, Font = new Font("Segoe UI", 10f, FontStyle.Bold) };
             lvAdmins = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, BorderStyle = BorderStyle.None, BackColor = Color.White, Font = new Font("Segoe UI", 9.5f), RightToLeft = RightToLeft.Yes, RightToLeftLayout = true };
-            lvAdmins.Columns.Add("الموظف والصلاحية", 230); lvAdmins.Columns.Add("نوع الجهاز", 125); lvAdmins.Columns.Add("اسم الجهاز الفعلي", 185); lvAdmins.Columns.Add("عنوان IP", 130); lvAdmins.Columns.Add("الماك أدرس (MAC)", 165); lvAdmins.Columns.Add("حالة الاتصال اللحظي", 145);
+            lvAdmins.Columns.Add("الموظف والصلاحية", 190); lvAdmins.Columns.Add("نوع الجهاز", 115); lvAdmins.Columns.Add("اسم الجهاز الفعلي", 160); lvAdmins.Columns.Add("عنوان IP", 115); lvAdmins.Columns.Add("الماك أدرس (MAC)", 150); lvAdmins.Columns.Add("حالة الاتصال", 130);
             cardAdmins.Controls.Add(lvAdmins); cardAdmins.Controls.Add(lblAdminsHdr);
             splitTables.Controls.Add(cardAdmins, 0, 1);
 
