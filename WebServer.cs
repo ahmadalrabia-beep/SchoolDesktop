@@ -91,6 +91,12 @@ namespace SchoolServerApp
                     if (user == null) { ctx.Response.StatusCode = 401; ctx.Response.Close(); return; }
                     SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(user)), "application/json; charset=utf-8");
                 }
+                else if (path.EndsWith("/api/logout"))
+                {
+                    string mac = Uri.UnescapeDataString(ctx.Request.QueryString["mac"] ?? "").Trim().ToUpper();
+                    if (!string.IsNullOrEmpty(mac)) Store.ActiveAdmins.TryRemove(mac, out _);
+                    SendBytes(ctx, Encoding.UTF8.GetBytes("LOGOUT_OK"), "text/plain");
+                }
                 else if (path.EndsWith("/api/rooms"))
                 {
                     string who = Uri.UnescapeDataString(ctx.Request.QueryString["who"] ?? "").Trim();
