@@ -24,6 +24,18 @@ namespace SchoolServerApp
         public long updated_at { get; set; }
     }
 
+    public class ProjectorDevice
+    {
+        public string mac_address { get; set; } = "";
+        public string name { get; set; } = "";
+        public string ip_address { get; set; } = "";
+        public string status_text { get; set; } = "🔴 منقطع الاتصال";
+        public string power_state { get; set; } = "offline";
+        public string source_code { get; set; } = "";
+        public bool was_teacher_usb { get; set; } = false;
+        public long last_seen { get; set; }
+    }
+
     public class AdminSession
     {
         public string key { get; set; } = "";
@@ -60,8 +72,11 @@ namespace SchoolServerApp
         public static readonly string BaseDir = @"C:\SchoolServer\data";
         public static readonly string UploadsDir = Path.Combine(BaseDir, "uploads");
         private static readonly string RoomsFile = Path.Combine(BaseDir, "rooms.json");
+        private static readonly string ProjectorsFile = Path.Combine(BaseDir, "projectors.json");
         private static readonly string UsersFile = Path.Combine(BaseDir, "users.json");
+
         public static ConcurrentDictionary<int, Room> Rooms { get; private set; } = new();
+        public static ConcurrentDictionary<string, ProjectorDevice> Projectors { get; private set; } = new();
         public static ConcurrentDictionary<string, AdminSession> ActiveAdmins { get; private set; } = new();
         public static List<AppUser> Users { get; private set; } = new();
         public static string LocalIP { get; private set; } = "127.0.0.1";
@@ -75,6 +90,11 @@ namespace SchoolServerApp
             {
                 try { var list = JsonSerializer.Deserialize<List<Room>>(File.ReadAllText(RoomsFile)) ?? new(); foreach (var r in list) Rooms[r.id] = r; }
                 catch { Rooms = new(); }
+            }
+            if (File.Exists(ProjectorsFile))
+            {
+                try { var plist = JsonSerializer.Deserialize<List<ProjectorDevice>>(File.ReadAllText(ProjectorsFile)) ?? new(); foreach (var p in plist) Projectors[p.mac_address] = p; }
+                catch { Projectors = new(); }
             }
             if (File.Exists(UsersFile))
             {
@@ -94,6 +114,7 @@ namespace SchoolServerApp
         }
 
         public static void Save() { lock (lockObj) File.WriteAllText(RoomsFile, JsonSerializer.Serialize(Rooms.Values.OrderBy(r => r.id).ToList(), new JsonSerializerOptions { WriteIndented = true })); }
+        public static void SaveProjectors() { lock (lockObj) File.WriteAllText(ProjectorsFile, JsonSerializer.Serialize(Projectors.Values.OrderBy(p => p.name).ToList(), new JsonSerializerOptions { WriteIndented = true })); }
         public static void SaveUsers() { lock (lockObj) File.WriteAllText(UsersFile, JsonSerializer.Serialize(Users, new JsonSerializerOptions { WriteIndented = true })); }
 
         private static string DetectLocalIP()
