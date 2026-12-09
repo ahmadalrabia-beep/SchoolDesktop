@@ -135,6 +135,7 @@ namespace SchoolServerApp
 
         public static async Task SwitchAllForAnnouncementAsync(int durationSeconds)
         {
+            await Task.Delay(1500);
             var activeProjs = Store.Projectors.Values.Where(p => p.power_state == "teacher" || p.power_state == "on").ToList();
             foreach (var p in activeProjs)
             {
