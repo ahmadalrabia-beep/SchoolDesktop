@@ -9,12 +9,13 @@ using System.Text.Json;
 
 namespace SchoolServerApp
 {
-    public class Room
+        public class Room
     {
         public int id { get; set; }
         public string name { get; set; } = "";
         public string device_ip { get; set; } = "";
         public string mac_address { get; set; } = "";
+        public string app_version { get; set; } = "قديم";
         public string mode { get; set; } = "idle";
         public string content { get; set; } = "";
         public string audio { get; set; } = "";
@@ -23,6 +24,7 @@ namespace SchoolServerApp
         public long last_seen { get; set; }
         public long updated_at { get; set; }
     }
+
 
     public class ProjectorDevice
     {
