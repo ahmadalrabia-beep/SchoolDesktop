@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -38,7 +39,7 @@ namespace SchoolServerApp
             else if (cmbTarget.SelectedItem is string item && Store.Rooms.TryGetValue(int.Parse(item.Split('-').First().Trim()), out var r))
                 { r.mode = mode; r.content = content; r.audio = audio; r.duration = dur; r.sender = sender; r.updated_at = now; }
             Store.Save(); RefreshList();
-            if (mode != "idle" && mode != "error") _ = EpsonControl.SwitchAllForAnnouncementAsync(dur);
+            if (mode != "idle" && mode != "error" && mode != "update_apk") _ = EpsonControl.SwitchAllForAnnouncementAsync(dur);
         }
 
         private void RenameSelected()
@@ -80,7 +81,6 @@ namespace SchoolServerApp
                 Store.Save(); RefreshList();
             }
         }
-
         private async void SendCommand()
         {
             if (Store.Rooms.IsEmpty) return;
@@ -91,9 +91,16 @@ namespace SchoolServerApp
                 WebcamStreamer.StopLive();
             }
 
-            string mode = cmbMode.SelectedIndex switch { 0 => "live", 1 => "media", 2 => "text", _ => "idle" };
+            string mode = cmbMode.SelectedIndex switch
+            {
+                0 => "live",
+                1 => "media",
+                2 or 3 => "text",
+                5 => "update_apk",
+                _ => "idle"
+            };
             string content = ""; string audioPath = "";
-            int dur = (mode == "text" || mode == "media") ? GetDurationSeconds() : 0;
+            int dur = (mode == "text" || (mode == "media" && cmbDur.Visible)) ? GetDurationSeconds() : 0;
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
             btnSend.Enabled = false; btnSend.Text = "⏳ جاري التجهيز...";
@@ -106,8 +113,47 @@ namespace SchoolServerApp
                     var ex = await MediaExtractor.PrepareLinkAsync(rawUrl, now);
                     mode = ex.mode; content = ex.content;
                 }
-                else if (mode == "text") { content = txtMsg.Text.Trim(); if (string.IsNullOrEmpty(content)) return; audioPath = await VoiceGenerator.CreateSpeechAsync(content, now, cmbVoice.SelectedIndex); }
-                else if (mode == "media" && File.Exists(selectedFile)) { string dest = now + Path.GetExtension(selectedFile); File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true); content = "uploads/" + dest; }
+                else if (mode == "text")
+                {
+                    content = txtMsg.Text.Trim();
+                    if (string.IsNullOrEmpty(content)) return;
+                    audioPath = (cmbMode.SelectedIndex == 3) ? "chime" : await VoiceGenerator.CreateSpeechAsync(content, now, 0);
+                }
+                else if (mode == "media" && selectedFiles.Length > 0)
+                {
+                    if (selectedFiles.Length > 1)
+                    {
+                        var uploadedPaths = new List<string>();
+                        int idx = 1;
+                        foreach (var f in selectedFiles.Where(File.Exists))
+                        {
+                            string ext = Path.GetExtension(f);
+                            if (ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) || ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) || ext.Equals(".png", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string dest = $"{now}_{idx++}{ext}";
+                                File.Copy(f, Path.Combine(Store.UploadsDir, dest), true);
+                                uploadedPaths.Add("uploads/" + dest);
+                            }
+                        }
+                        if (uploadedPaths.Count == 0) return;
+                        content = string.Join("|", uploadedPaths);
+                    }
+                    else if (File.Exists(selectedFile))
+                    {
+                        string ext = Path.GetExtension(selectedFile);
+                        string dest = now + ext;
+                        File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true);
+                        content = "uploads/" + dest;
+                        if (ext.Equals(".mp4", StringComparison.OrdinalIgnoreCase) && GetRepeatCount() > 1)
+                            content += $"#repeat={GetRepeatCount()}";
+                    }
+                }
+                else if (mode == "update_apk" && File.Exists(selectedFile))
+                {
+                    string dest = now + Path.GetExtension(selectedFile);
+                    File.Copy(selectedFile, Path.Combine(Store.UploadsDir, dest), true);
+                    content = "uploads/" + dest;
+                }
                 ApplyToTarget(mode, content, audioPath, dur, "غرفة التحكم", now);
                 if (mode == "text") txtMsg.Clear();
                 if (mode == "live") txtLiveUrl.Clear();
@@ -139,14 +185,19 @@ namespace SchoolServerApp
                 string modeAr = r.mode switch
                 {
                     "emergency" => "🚨 تنبيه طوارئ عاجل",
+                    "update_apk" => "📲 جاري تحديث التطبيق...",
                     "error" => "⚠ تعذر تشغيل الرابط (عاد للساعة)",
-                    "text" => "📢 إعلان نصي وصوتي",
-                    "media" => "🖼 عرض صورة / ملف",
+                    "text" => r.audio == "chime" ? "🔔 إعلان نصي + نغمة" : "📢 إعلان نصي وصوتي",
+                    "media" => r.content.Contains("|") ? "🖼 عرض ألبوم صور متتابع" : "🖼 عرض صورة / ملف",
                     "live" => (r.content.Contains("youtube.com") || r.content.Contains("youtu.be")) ? "▶️ تم الفتح عبر يوتيوب" : "📺 بث نظيف (بدون إعلانات)",
                     _ => "🕒 وضع الساعة (انتظار)"
                 };
-                lvi.SubItems.Add(r.name); lvi.SubItems.Add(string.IsNullOrEmpty(netInfo) ? "تلقائي" : netInfo);
-                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل"); lvi.SubItems.Add(modeAr); lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
+                lvi.SubItems.Add(r.name);
+                lvi.SubItems.Add(string.IsNullOrEmpty(netInfo) ? "تلقائي" : netInfo);
+                lvi.SubItems.Add(string.IsNullOrEmpty(r.app_version) ? "قديم" : r.app_version);
+                lvi.SubItems.Add(on ? "● متصل الآن" : "○ غير متصل");
+                lvi.SubItems.Add(modeAr);
+                lvi.SubItems.Add(string.IsNullOrEmpty(r.sender) ? "غرفة التحكم" : r.sender);
                 lvi.ForeColor = on ? UIHelper.Emerald : Color.FromArgb(185, 28, 28);
                 lvRooms.Items.Add(lvi);
             }
