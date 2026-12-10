@@ -92,14 +92,16 @@ namespace SchoolServerApp
                 };
                 SendBytes(ctx, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload)), "application/json; charset=utf-8");
             }
-            else if (path.Contains("/uploads/"))
+                        else if (path.Contains("/uploads/"))
             {
                 string fpath = Path.Combine(Store.UploadsDir, Path.GetFileName(path));
                 if (File.Exists(fpath)) SendBytes(ctx, await File.ReadAllBytesAsync(fpath), "application/octet-stream");
                 else ctx.Response.Close();
             }
+            else if (await TryHandleProjectorApi(ctx, path)) return;
             else await HandleStream(ctx, path);
         }
     }
 }
+
 
